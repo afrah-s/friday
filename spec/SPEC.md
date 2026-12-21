@@ -12,6 +12,7 @@ Friday is an AI agent that answers how to travel between two places on Namma Met
 6. Every tool call and result is written to the trace log.
 7. Discounts are applied on top of the base fare as a percentage. They are not part of the fare table.
 8. Commit only after review approval. One commit per approved module. Never commit data/gtfs/, .env, or virtual environments.
+9. Fare source: BMRCL fare chart dated 14 Feb 2025 (`data/fares/bmrcl_2025-02-14.csv`) is the only fare source. Google Maps fare figures are not used. Sir M. Visvesvaraya to Swami Vivekananda Road (7 stations) is ₹40 per the chart; the Google figure of ₹70 is recorded as an unexplained discrepancy and does not change the system's answer.
 
 ## 3. Data
 | File | Source | Notes |
