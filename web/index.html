@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Friday — Namma Metro Assistant</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="dot dot-purple"></span>
+        <span class="dot dot-green"></span>
+        <span class="dot dot-yellow"></span>
+        <span class="dot dot-pink"></span>
+      </div>
+      <div>
+        <h1>Friday</h1>
+        <p class="subtitle">Bengaluru Namma Metro Route &amp; Trace Explorer</p>
+      </div>
+    </div>
+    <div class="mode-pill" id="mode-indicator" aria-live="polite">
+      <span class="mode-dot" aria-hidden="true"></span>
+      <span id="mode-label">Ready</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="panel flow-panel" aria-labelledby="flow-heading">
+      <div class="panel-header">
+        <h2 id="flow-heading">Tool Flow &amp; Route Trace</h2>
+        <span class="panel-meta" id="trace-step-count">0 calls</span>
+      </div>
+      <div class="flow-body" id="flow-body" aria-live="polite">
+        <div class="empty-state" id="flow-empty">
+          <p class="empty-title">No trace yet</p>
+          <p class="empty-copy">
+            Send a question or select one of the sample buttons to watch each
+            recorded tool call replay in order.
+          </p>
+        </div>
+      </div>
+      <div class="trace-meta" id="trace-meta" hidden></div>
+    </section>
+
+    <section class="panel chat-panel" aria-labelledby="chat-heading">
+      <div class="panel-header">
+        <h2 id="chat-heading">Ask Friday</h2>
+        <span class="panel-meta">English · Phase 1</span>
+      </div>
+
+      <div class="chat-messages" id="chat-messages" role="log" aria-live="polite">
+        <div class="message assistant intro-message">
+          <div class="message-role">Friday</div>
+          <div class="message-text">
+            Pick a sample route question below or type your own. Every station,
+            route, and fare shown comes strictly from the returned tool trace.
+          </div>
+        </div>
+      </div>
+
+      <div class="sample-section" aria-label="Sample questions">
+        <p class="sample-label">Sample questions</p>
+        <div class="sample-grid">
+          <button
+            type="button"
+            class="sample-btn"
+            data-question="How do I get from S.G. Palya to Delta Electronics Bommasandra?"
+          >
+            How do I get from S.G. Palya to Delta Electronics Bommasandra?
+          </button>
+          <button
+            type="button"
+            class="sample-btn"
+            data-question="How do I get from Whitefield (Kadugodi) to Electronic City?"
+          >
+            How do I get from Whitefield (Kadugodi) to Electronic City?
+          </button>
+          <button
+            type="button"
+            class="sample-btn"
+            data-question="If I travel from Kalena Agrahara to Silk Board, where do I change lines?"
+          >
+            If I travel from Kalena Agrahara to Silk Board, where do I change lines?
+          </button>
+          <button
+            type="button"
+            class="sample-btn"
+            data-question="How do I get from Indiranagar to Silk Board?"
+          >
+            How do I get from Indiranagar to Silk Board?
+          </button>
+        </div>
+      </div>
+
+      <form class="composer" id="ask-form" novalidate>
+        <label class="sr-only" for="question-input">Ask a Namma Metro route question</label>
+        <input
+          id="question-input"
+          name="question"
+          type="text"
+          maxlength="300"
+          autocomplete="off"
+          placeholder="Ask how to travel between two metro stations..."
+          required
+        >
+        <button type="submit" id="send-btn">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    Times are approximate. Fares from BMRCL chart dated 14 Feb 2025. Independent project, not affiliated with BMRCL. Map data © OpenStreetMap contributors.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
