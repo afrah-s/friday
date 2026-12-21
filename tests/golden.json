@@ -1,0 +1,28 @@
+{
+  "description": "Golden cases from spec/SPEC.md section 7.",
+  "cases": [
+    {
+      "id": "sg_palya_to_bommasandra",
+      "status": "expected",
+      "origin": "S.G. Palya",
+      "origin_id": "SGRC",
+      "destination": "Delta Electronics Bommasandra",
+      "destination_id": "BMSD",
+      "expected_lines": ["Pink", "Yellow"],
+      "expected_interchanges": ["Jayadeva Hospital"],
+      "expected_stations_travelled": 14,
+      "expected_base_fare_rs": 60,
+      "fare_chart_date": "2025-02-14"
+    },
+    {
+      "id": "sir_m_visvesvaraya_to_swami_vivekananda_road",
+      "status": "OPEN",
+      "origin": "Sir M. Visvesvaraya",
+      "destination": "Swami Vivekananda Road",
+      "expected_stations_travelled": 7,
+      "expected_chart_fare_rs": 40,
+      "fare_chart_date": "2025-02-14",
+      "open_item_note": "Google Maps showed ₹70 for this trip while the BMRCL chart gives ₹40 for 7 stations. Do not silently pass or fail."
+    }
+  ]
+}
