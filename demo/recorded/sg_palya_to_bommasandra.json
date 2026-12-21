@@ -1,0 +1,114 @@
+{
+  "provider": "openai",
+  "provider_note": "Set manually from the run settings (FRIDAY_PROVIDER=openai). Individual trace files did not record the provider.",
+  "model": "gpt-6-luna",
+  "timestamp": "2026-12-21T14:42:01.419791+00:00",
+  "source_trace_file": "20261221T144201Z_be1038da.json",
+  "run_id": "20261221T144201Z_be1038da",
+  "question": "How do I get from S.G. Palya to Delta Electronics Bommasandra?",
+  "started_at": "2026-12-21T14:42:01.419791+00:00",
+  "finished_at": "2026-12-21T14:42:13.786842+00:00",
+  "hit_step_limit": false,
+  "tool_calls": [
+    {
+      "timestamp": "2026-12-21T14:42:04.562890+00:00",
+      "tool_name": "station_lookup",
+      "arguments": {
+        "text": "S.G. Palya"
+      },
+      "result": {
+        "text": "S.G. Palya",
+        "candidates": [
+          {
+            "stop_id": "SGRC",
+            "stop_name": "S.G. Palya (Suddagunte Palya)",
+            "match_type": "exact",
+            "ambiguous": false
+          }
+        ],
+        "ambiguous": false,
+        "error": null
+      }
+    },
+    {
+      "timestamp": "2026-12-21T14:42:07.952135+00:00",
+      "tool_name": "station_lookup",
+      "arguments": {
+        "text": "Delta Electronics Bommasandra"
+      },
+      "result": {
+        "text": "Delta Electronics Bommasandra",
+        "candidates": [
+          {
+            "stop_id": "BMSD",
+            "stop_name": "Delta Electronics Bommasandra",
+            "match_type": "exact",
+            "ambiguous": false
+          }
+        ],
+        "ambiguous": false,
+        "error": null
+      }
+    },
+    {
+      "timestamp": "2026-12-21T14:42:10.850818+00:00",
+      "tool_name": "plan_route",
+      "arguments": {
+        "origin_id": "SGRC",
+        "dest_id": "BMSD"
+      },
+      "result": {
+        "origin_id": "SGRC",
+        "dest_id": "BMSD",
+        "legs": [
+          {
+            "line": "Pink",
+            "route_id": "PINK",
+            "from_station": "SGRC",
+            "from_station_name": "S.G. Palya (Suddagunte Palya)",
+            "to_station": "JDHP",
+            "to_station_name": "Jayadeva Hospital",
+            "stations_in_leg": 1
+          },
+          {
+            "line": "Yellow",
+            "route_id": "YELLOW",
+            "from_station": "JDHP",
+            "from_station_name": "Jayadeva Hospital",
+            "to_station": "BMSD",
+            "to_station_name": "Delta Electronics Bommasandra",
+            "stations_in_leg": 13
+          }
+        ],
+        "interchanges": [
+          {
+            "stop_id": "JDHP",
+            "stop_name": "Jayadeva Hospital",
+            "from_line": "Pink",
+            "to_line": "Yellow"
+          }
+        ],
+        "stations_travelled": 14,
+        "times_are_approximate": true,
+        "error": null
+      }
+    },
+    {
+      "timestamp": "2026-12-21T14:42:12.178516+00:00",
+      "tool_name": "get_fare",
+      "arguments": {
+        "stations_travelled": 14,
+        "same_station": false
+      },
+      "result": {
+        "stations_travelled": 14,
+        "same_station": false,
+        "fare_rs": 60,
+        "fare_chart_date": "2025-02-14",
+        "source_file": "bmrcl_2025-02-14.csv",
+        "error": null
+      }
+    }
+  ],
+  "final_answer": "Board Pink at S.G. Palya (Suddagunte Palya). Ride 1 station to Jayadeva Hospital.\nChange at Jayadeva Hospital to Yellow. Ride 13 stations to Delta Electronics Bommasandra.\nStations travelled: 14. Base fare: ₹60 (before smart card or NCMC discounts). Times are approximate. Fare chart date: 14 Feb 2025."
+}

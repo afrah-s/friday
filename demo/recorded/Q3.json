@@ -1,0 +1,129 @@
+{
+  "provider": "openai",
+  "provider_note": "Set manually from the run settings (FRIDAY_PROVIDER=openai). Individual trace files did not record the provider.",
+  "model": "gpt-6-luna",
+  "timestamp": "2026-12-21T14:42:26.798061+00:00",
+  "source_trace_file": "20261221T144226Z_8641fe88.json",
+  "run_id": "20261221T144226Z_8641fe88",
+  "question": "How do I get from Indiranagar to Silk Board?",
+  "started_at": "2026-12-21T14:42:26.798061+00:00",
+  "finished_at": "2026-12-21T14:42:32.199024+00:00",
+  "hit_step_limit": false,
+  "tool_calls": [
+    {
+      "timestamp": "2026-12-21T14:42:28.050509+00:00",
+      "tool_name": "station_lookup",
+      "arguments": {
+        "text": "Indiranagar"
+      },
+      "result": {
+        "text": "Indiranagar",
+        "candidates": [
+          {
+            "stop_id": "IDN",
+            "stop_name": "Indiranagar",
+            "match_type": "exact",
+            "ambiguous": false
+          }
+        ],
+        "ambiguous": false,
+        "error": null
+      }
+    },
+    {
+      "timestamp": "2026-12-21T14:42:28.051098+00:00",
+      "tool_name": "station_lookup",
+      "arguments": {
+        "text": "Silk Board"
+      },
+      "result": {
+        "text": "Silk Board",
+        "candidates": [
+          {
+            "stop_id": "SBJT",
+            "stop_name": "Central Silk Board",
+            "match_type": "token",
+            "ambiguous": false
+          }
+        ],
+        "ambiguous": false,
+        "error": null
+      }
+    },
+    {
+      "timestamp": "2026-12-21T14:42:29.454185+00:00",
+      "tool_name": "plan_route",
+      "arguments": {
+        "origin_id": "IDN",
+        "dest_id": "SBJT"
+      },
+      "result": {
+        "origin_id": "IDN",
+        "dest_id": "SBJT",
+        "legs": [
+          {
+            "line": "Purple",
+            "route_id": "PURPLE",
+            "from_station": "IDN",
+            "from_station_name": "Indiranagar",
+            "to_station": "KGWA",
+            "to_station_name": "Nadaprabhu Kempegowda Station, Majestic",
+            "stations_in_leg": 7
+          },
+          {
+            "line": "Green",
+            "route_id": "GREEN",
+            "from_station": "KGWA",
+            "from_station_name": "Nadaprabhu Kempegowda Station, Majestic",
+            "to_station": "RVR",
+            "to_station_name": "Rashtreeya Vidyalaya Road",
+            "stations_in_leg": 7
+          },
+          {
+            "line": "Yellow",
+            "route_id": "YELLOW",
+            "from_station": "RVR",
+            "from_station_name": "Rashtreeya Vidyalaya Road",
+            "to_station": "SBJT",
+            "to_station_name": "Central Silk Board",
+            "stations_in_leg": 4
+          }
+        ],
+        "interchanges": [
+          {
+            "stop_id": "KGWA",
+            "stop_name": "Nadaprabhu Kempegowda Station, Majestic",
+            "from_line": "Purple",
+            "to_line": "Green"
+          },
+          {
+            "stop_id": "RVR",
+            "stop_name": "Rashtreeya Vidyalaya Road",
+            "from_line": "Green",
+            "to_line": "Yellow"
+          }
+        ],
+        "stations_travelled": 18,
+        "times_are_approximate": true,
+        "error": null
+      }
+    },
+    {
+      "timestamp": "2026-12-21T14:42:30.688605+00:00",
+      "tool_name": "get_fare",
+      "arguments": {
+        "stations_travelled": 18,
+        "same_station": false
+      },
+      "result": {
+        "stations_travelled": 18,
+        "same_station": false,
+        "fare_rs": 70,
+        "fare_chart_date": "2025-02-14",
+        "source_file": "bmrcl_2025-02-14.csv",
+        "error": null
+      }
+    }
+  ],
+  "final_answer": "Board Purple at Indiranagar. Ride 7 stations to Nadaprabhu Kempegowda Station, Majestic.\nChange at Nadaprabhu Kempegowda Station, Majestic to Green. Ride 7 stations to Rashtreeya Vidyalaya Road.\nChange at Rashtreeya Vidyalaya Road to Yellow. Ride 4 stations to Central Silk Board.\nStations travelled: 18. Base fare: ₹70 (before smart card or NCMC discounts). Times are approximate. Fare chart date: 14 Feb 2025."
+}
