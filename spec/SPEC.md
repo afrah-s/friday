@@ -11,6 +11,7 @@ Friday is an AI agent that answers how to travel between two places on Namma Met
 5. Every answer says times are approximate and cites the fare chart date (14 Feb 2025).
 6. Every tool call and result is written to the trace log.
 7. Discounts are applied on top of the base fare as a percentage. They are not part of the fare table.
+8. Commit only after review approval. One commit per approved module. Never commit data/gtfs/, .env, or virtual environments.
 
 ## 3. Data
 | File | Source | Notes |
