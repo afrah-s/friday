@@ -38,7 +38,7 @@ SYSTEM_PROMPT = (
     "3. Call station_lookup for every station mentioned before planning a route. "
     "If a station is unknown or ambiguous, ask the user a clarifying question (listing any candidate stations) "
     "and do not guess a route.\n"
-    "4. Call plan_route with resolved parent stop IDs, then call get_fare with stations_travelled from plan_route.\n"
+    "4. Call plan_route with resolved parent stop IDs, then call get_fare with stations_travelled from plan_route and same_station set to false.\n"
     "5. If a tool returns no fare (fare_rs is null or an error is returned), say \"fare unavailable\".\n"
     "6. Every answer must state that times are approximate and cite the fare chart date 14 Feb 2025."
 )
@@ -317,8 +317,11 @@ def run_agent(
                 }
             )
             for tc in response.tool_calls:
-                result = execute_tool(tc.name, tc.arguments)
-                trace.record(tc.name, tc.arguments, result)
+                tool_args = dict(tc.arguments)
+                if tc.name == "get_fare" and "same_station" not in tool_args:
+                    tool_args["same_station"] = False
+                result = execute_tool(tc.name, tool_args)
+                trace.record(tc.name, tool_args, result)
                 messages.append(
                     {
                         "role": "tool",

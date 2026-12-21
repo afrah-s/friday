@@ -591,3 +591,39 @@ def test_empty_friday_provider_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "FRIDAY_PROVIDER" in message
     assert "gemini" in message
     assert "openai" in message
+
+
+def test_get_fare_trace_records_same_station_explicitly(tmp_path: Path) -> None:
+    """Recorded get_fare arguments always include same_station=False for the route flow."""
+    base_stub = _make_grounded_route_stub("SG Palya", "Delta Bommasandra")
+
+    def stub_omitting_same_station(
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+    ) -> ModelResponse:
+        resp = base_stub(messages, tools)
+        if resp.tool_calls and resp.tool_calls[0].name == "get_fare":
+            tc = resp.tool_calls[0]
+            return ModelResponse(
+                tool_calls=[
+                    ToolCallRequest(
+                        id=tc.id,
+                        name=tc.name,
+                        arguments={"stations_travelled": tc.arguments["stations_travelled"]},
+                    )
+                ],
+                model=resp.model,
+            )
+        return resp
+
+    result = run_agent(
+        "SG Palya to Delta Bommasandra",
+        model_fn=stub_omitting_same_station,
+        trace_dir=tmp_path,
+    )
+
+    trace_json = json.loads(result.trace_path.read_text(encoding="utf-8"))
+    fare_call = trace_json["tool_calls"][-1]
+    assert fare_call["tool_name"] == "get_fare"
+    assert "same_station" in fare_call["arguments"]
+    assert fare_call["arguments"]["same_station"] is False
