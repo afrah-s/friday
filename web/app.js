@@ -1,4 +1,4 @@
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = "https://friday-w0pf.onrender.com";
 
 const NOT_IN_TRACE = "not in trace";
 const REPLAY_DELAY_MS = 380;
@@ -35,7 +35,7 @@ function traceText(value) {
 function prefersReducedMotion() {
   return Boolean(
     window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
 
@@ -257,10 +257,9 @@ function renderGetFareDetail(call) {
     el(
       "span",
       "",
-      `same_station: ${
-        args && typeof args.same_station === "boolean"
-          ? String(args.same_station)
-          : NOT_IN_TRACE
+      `same_station: ${args && typeof args.same_station === "boolean"
+        ? String(args.same_station)
+        : NOT_IN_TRACE
       }`
     )
   );
