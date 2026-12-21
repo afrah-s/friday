@@ -23,6 +23,85 @@
       "expected_chart_fare_rs": 40,
       "fare_chart_date": "2025-02-14",
       "open_item_note": "Google Maps showed ₹70 for this trip while the BMRCL chart gives ₹40 for 7 stations. Do not silently pass or fail."
+    },
+    {
+      "id": "Q1",
+      "question": "How do I get from Whitefield (Kadugodi) to Electronic City?",
+      "origin_station_name": "Whitefield (Kadugodi)",
+      "destination_station_name": "Electronic City",
+      "expected_legs": [
+        {
+          "line": "Purple",
+          "from_station": "WHTM",
+          "to_station": "KGWA"
+        },
+        {
+          "line": "Green",
+          "from_station": "KGWA",
+          "to_station": "RVR"
+        },
+        {
+          "line": "Yellow",
+          "from_station": "RVR",
+          "to_station": "ETCT"
+        }
+      ],
+      "expected_interchanges": ["KGWA", "RVR"],
+      "expected_stations_travelled": 40,
+      "expected_base_fare_rs": 90,
+      "status": "expected",
+      "fare_status": "provisional_interchange_rule"
+    },
+    {
+      "id": "Q4",
+      "question": "If I travel from Kalena Agrahara to Silk Board, where do I change lines?",
+      "origin_station_name": "Kalena Agrahara",
+      "destination_station_name": "Central Silk Board",
+      "expected_legs": [
+        {
+          "line": "Pink",
+          "from_station": "GTGR",
+          "to_station": "JDHP"
+        },
+        {
+          "line": "Yellow",
+          "from_station": "JDHP",
+          "to_station": "SBJT"
+        }
+      ],
+      "expected_interchanges": ["JDHP"],
+      "expected_stations_travelled": 6,
+      "expected_base_fare_rs": 30,
+      "status": "expected",
+      "fare_status": "provisional_interchange_rule"
+    },
+    {
+      "id": "Q3",
+      "question": "How do I get from Indiranagar to Silk Board?",
+      "origin_station_name": "Indiranagar",
+      "destination_station_name": "Central Silk Board",
+      "expected_legs": [
+        {
+          "line": "Purple",
+          "from_station": "IDN",
+          "to_station": "KGWA"
+        },
+        {
+          "line": "Green",
+          "from_station": "KGWA",
+          "to_station": "RVR"
+        },
+        {
+          "line": "Yellow",
+          "from_station": "RVR",
+          "to_station": "SBJT"
+        }
+      ],
+      "expected_interchanges": ["KGWA", "RVR"],
+      "expected_stations_travelled": 18,
+      "expected_base_fare_rs": 70,
+      "status": "expected",
+      "fare_status": "provisional_interchange_rule"
     }
   ]
 }
