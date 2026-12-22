@@ -1,7 +1,7 @@
-const API_BASE = "https://friday-w0pf.onrender.com";
+const API_BASE = "http://127.0.0.1:8000";
 
 const NOT_IN_TRACE = "not in trace";
-const REPLAY_DELAY_MS = 380;
+const REPLAY_DELAY_MS = 320;
 
 const LINE_COLORS = {
   purple: { color: "#8c2877", isYellow: false },
@@ -11,18 +11,22 @@ const LINE_COLORS = {
 };
 
 const flowBody = document.getElementById("flow-body");
-const flowEmpty = document.getElementById("flow-empty");
 const traceStepCount = document.getElementById("trace-step-count");
 const traceMeta = document.getElementById("trace-meta");
+const toggleJsonBtn = document.getElementById("toggle-json-btn");
 const chatMessages = document.getElementById("chat-messages");
+const clearBtn = document.getElementById("clear-btn");
 const askForm = document.getElementById("ask-form");
 const questionInput = document.getElementById("question-input");
 const sendBtn = document.getElementById("send-btn");
+const serverIndicator = document.getElementById("server-indicator");
+const serverLabel = document.getElementById("server-label");
 const modeIndicator = document.getElementById("mode-indicator");
 const modeLabel = document.getElementById("mode-label");
 const sampleButtons = Array.from(document.querySelectorAll(".sample-btn"));
 
 let replayToken = 0;
+let showRawJson = false;
 
 function hasValue(value) {
   return value !== undefined && value !== null && value !== "";
@@ -35,7 +39,7 @@ function traceText(value) {
 function prefersReducedMotion() {
   return Boolean(
     window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
 
@@ -58,21 +62,46 @@ function setBusy(busy) {
   }
 }
 
+function setServerState(online, text) {
+  serverIndicator.dataset.state = online ? "online" : "offline";
+  serverLabel.textContent = text;
+}
+
 function setModeIndicator(mode) {
-  if (mode === "recorded" || mode === "live") {
+  if (mode === "recorded" || mode === "local" || mode === "live") {
     modeIndicator.dataset.mode = mode;
     modeLabel.textContent = mode;
+    modeIndicator.hidden = false;
   } else {
-    delete modeIndicator.dataset.mode;
-    modeLabel.textContent = "Ready";
+    modeIndicator.hidden = true;
   }
 }
 
 function appendMessage(role, text, kind = role) {
   const bubble = el("div", `message ${kind}`);
+  const head = el("div", "message-head");
   const roleLabel =
     role === "user" ? "You" : kind === "error" ? "Notice" : "Friday";
-  bubble.appendChild(el("div", "message-role", roleLabel));
+  head.appendChild(el("span", "message-role", roleLabel));
+
+  if (role === "assistant" && kind === "assistant" && navigator.clipboard) {
+    const copyBtn = el("button", "copy-btn", "Copy");
+    copyBtn.type = "button";
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = "Copied";
+        setTimeout(() => {
+          copyBtn.textContent = "Copy";
+        }, 1400);
+      } catch {
+        copyBtn.textContent = "Failed";
+      }
+    });
+    head.appendChild(copyBtn);
+  }
+
+  bubble.appendChild(head);
   bubble.appendChild(el("div", "message-text", text));
   chatMessages.appendChild(bubble);
   chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -100,9 +129,7 @@ function renderStationLookupDetail(call) {
   const args = call && typeof call.arguments === "object" ? call.arguments : null;
   const result = call && typeof call.result === "object" ? call.result : null;
 
-  const queryRow = el("div", "lookup-row");
-  queryRow.appendChild(el("span", "leg-sub", `Query: ${traceText(args && args.text)}`));
-  wrapper.appendChild(queryRow);
+  wrapper.appendChild(el("div", "leg-sub", `Query: ${traceText(args && args.text)}`));
 
   if (result && hasValue(result.error)) {
     wrapper.appendChild(el("div", "leg-sub", `Error: ${traceText(result.error)}`));
@@ -182,7 +209,7 @@ function renderPlanRouteDetail(call) {
       const legEl = el("div", "route-leg");
       legEl.style.setProperty("--leg-color", style.color);
       if (style.isYellow) {
-        legEl.style.setProperty("--leg-bar-border", "inset 0 0 0 1px #c7a900");
+        legEl.style.setProperty("--leg-bar-border", "inset 0 0 0 1px #bfa000");
       }
 
       const track = el("div", "leg-track");
@@ -214,12 +241,9 @@ function renderPlanRouteDetail(call) {
     wrapper.appendChild(diagram);
   }
 
-  const summary = el(
-    "div",
-    "route-summary",
-    `Stations travelled: ${traceText(result.stations_travelled)}`
+  wrapper.appendChild(
+    el("div", "route-summary", `Stations travelled: ${traceText(result.stations_travelled)}`)
   );
-  wrapper.appendChild(summary);
   return wrapper;
 }
 
@@ -244,11 +268,7 @@ function renderGetFareDetail(call) {
 
   const right = el("div", "fare-meta");
   right.appendChild(
-    el(
-      "span",
-      "fare-date-chip",
-      `Chart date: ${traceText(result && result.fare_chart_date)}`
-    )
+    el("span", "fare-date-chip", `Chart date: ${traceText(result && result.fare_chart_date)}`)
   );
   right.appendChild(
     el("span", "", `Stations: ${traceText(result && result.stations_travelled)}`)
@@ -257,9 +277,10 @@ function renderGetFareDetail(call) {
     el(
       "span",
       "",
-      `same_station: ${args && typeof args.same_station === "boolean"
-        ? String(args.same_station)
-        : NOT_IN_TRACE
+      `same_station: ${
+        args && typeof args.same_station === "boolean"
+          ? String(args.same_station)
+          : NOT_IN_TRACE
       }`
     )
   );
@@ -272,11 +293,14 @@ function renderGetFareDetail(call) {
 function renderGenericDetail(call) {
   const wrapper = el("div", "node-detail");
   const pre = el("pre", "raw-pre");
-  const content = {
-    arguments: call && call.arguments !== undefined ? call.arguments : NOT_IN_TRACE,
-    result: call && call.result !== undefined ? call.result : NOT_IN_TRACE,
-  };
-  pre.textContent = JSON.stringify(content, null, 2);
+  pre.textContent = JSON.stringify(
+    {
+      arguments: call && call.arguments !== undefined ? call.arguments : NOT_IN_TRACE,
+      result: call && call.result !== undefined ? call.result : NOT_IN_TRACE,
+    },
+    null,
+    2
+  );
   wrapper.appendChild(pre);
   return wrapper;
 }
@@ -292,9 +316,11 @@ function buildToolNode(call, index) {
 
   const card = el("div", "node-card");
   const head = el("div", "node-head");
+  const left = el("div", "node-head-left");
   const toolName = call && typeof call.tool_name === "string" ? call.tool_name : NOT_IN_TRACE;
-  head.appendChild(el("span", "tool-name", toolName));
-  head.appendChild(el("span", hasError ? "node-status error" : "node-status ok", hasError ? "error" : "ok"));
+  left.appendChild(el("span", "tool-name", toolName));
+  left.appendChild(el("span", hasError ? "node-status error" : "node-status ok", hasError ? "error" : "ok"));
+  head.appendChild(left);
   head.appendChild(el("span", "node-time", traceText(call && call.timestamp)));
   card.appendChild(head);
 
@@ -307,6 +333,11 @@ function buildToolNode(call, index) {
   } else {
     card.appendChild(renderGenericDetail(call));
   }
+
+  const rawPre = el("pre", "raw-pre node-json");
+  rawPre.hidden = !showRawJson;
+  rawPre.textContent = JSON.stringify(call, null, 2);
+  card.appendChild(rawPre);
 
   node.appendChild(card);
   return { node, card };
@@ -329,27 +360,25 @@ function renderTraceMeta(trace, mode) {
   traceMeta.hidden = false;
 }
 
-function clearFlow(message) {
+function resetFlow(title, copy) {
   replayToken += 1;
   flowBody.textContent = "";
   const empty = el("div", "empty-state");
-  empty.appendChild(el("p", "empty-title", "No trace to display"));
-  empty.appendChild(el("p", "empty-copy", message));
+  empty.appendChild(el("p", "empty-title", title));
+  empty.appendChild(el("p", "empty-copy", copy));
   flowBody.appendChild(empty);
   traceStepCount.textContent = "0 calls";
   traceMeta.hidden = true;
+  toggleJsonBtn.hidden = true;
 }
 
 async function replayTrace(trace, mode) {
   const token = ++replayToken;
   flowBody.textContent = "";
-  if (flowEmpty) {
-    flowEmpty.remove();
-  }
 
   const toolCalls = trace && Array.isArray(trace.tool_calls) ? trace.tool_calls : null;
   if (!toolCalls) {
-    clearFlow(`tool_calls: ${NOT_IN_TRACE}`);
+    resetFlow("No tool calls in trace", `tool_calls: ${NOT_IN_TRACE}`);
     renderTraceMeta(trace, mode);
     return;
   }
@@ -358,11 +387,12 @@ async function replayTrace(trace, mode) {
     toolCalls.length === 1 ? "1 call" : `${toolCalls.length} calls`;
 
   if (toolCalls.length === 0) {
-    clearFlow("The trace contains 0 tool calls.");
+    resetFlow("0 tool calls", "The model handled this without calling metro tools.");
     renderTraceMeta(trace, mode);
     return;
   }
 
+  toggleJsonBtn.hidden = false;
   const list = el("div", "flow-list");
   flowBody.appendChild(list);
 
@@ -396,6 +426,19 @@ async function replayTrace(trace, mode) {
   renderTraceMeta(trace, mode);
 }
 
+async function checkServerHealth() {
+  try {
+    const resp = await fetch(`${API_BASE}/health`);
+    if (resp.ok) {
+      setServerState(true, "Server online");
+      return;
+    }
+    setServerState(false, `Server error (${resp.status})`);
+  } catch {
+    setServerState(false, "Server offline");
+  }
+}
+
 async function submitQuestion(rawQuestion) {
   const question = rawQuestion.trim();
   if (!question) {
@@ -415,6 +458,7 @@ async function submitQuestion(rawQuestion) {
     });
 
     if (response.status === 200) {
+      setServerState(true, "Server online");
       const data = await response.json();
       setModeIndicator(data && data.mode);
       appendMessage("assistant", traceText(data && data.answer));
@@ -428,7 +472,7 @@ async function submitQuestion(rawQuestion) {
         "No recorded route for that question yet. Try one of the sample questions.",
         "error"
       );
-      clearFlow("No recorded trace matched that question.");
+      resetFlow("No recorded trace", "Try one of the sample questions or start the server in local mode.");
       return;
     }
 
@@ -441,15 +485,21 @@ async function submitQuestion(rawQuestion) {
       return;
     }
 
-    appendMessage(
-      "assistant",
-      "Something went wrong. Please try again.",
-      "error"
-    );
+    if (response.status === 502) {
+      appendMessage(
+        "assistant",
+        "The model backend could not answer. Make sure Ollama is running (local mode) or check your API settings.",
+        "error"
+      );
+      return;
+    }
+
+    appendMessage("assistant", "Something went wrong. Please try again.", "error");
   } catch {
+    setServerState(false, "Server offline");
     appendMessage(
       "assistant",
-      "Something went wrong. Please try again.",
+      `Cannot reach the Friday server at ${API_BASE}. Make sure uvicorn is running and FRIDAY_ALLOWED_ORIGINS includes this page's origin.`,
       "error"
     );
   } finally {
@@ -458,6 +508,27 @@ async function submitQuestion(rawQuestion) {
   }
 }
 
+toggleJsonBtn.addEventListener("click", () => {
+  showRawJson = !showRawJson;
+  toggleJsonBtn.textContent = showRawJson ? "Hide JSON" : "Show JSON";
+  for (const pre of flowBody.querySelectorAll(".node-json")) {
+    pre.hidden = !showRawJson;
+  }
+});
+
+clearBtn.addEventListener("click", () => {
+  chatMessages.textContent = "";
+  appendMessage(
+    "assistant",
+    "Where are you travelling today? Every route, interchange, and fare comes directly from verified Namma Metro tool results."
+  );
+  resetFlow(
+    "Ready to trace your journey",
+    "Ask a Namma Metro route question on the right. Every station lookup, line interchange, and fare chart read will appear here in order."
+  );
+  questionInput.focus();
+});
+
 askForm.addEventListener("submit", (event) => {
   event.preventDefault();
   submitQuestion(questionInput.value);
@@ -465,7 +536,8 @@ askForm.addEventListener("submit", (event) => {
 
 for (const btn of sampleButtons) {
   btn.addEventListener("click", () => {
-    const sampleQuestion = btn.dataset.question || "";
-    submitQuestion(sampleQuestion);
+    submitQuestion(btn.dataset.question || "");
   });
 }
+
+checkServerHealth();

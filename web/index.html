@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Friday — Namma Metro Assistant</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header class="topbar">
@@ -17,79 +17,102 @@
       </div>
       <div>
         <h1>Friday</h1>
-        <p class="subtitle">Bengaluru Namma Metro Route &amp; Trace Explorer</p>
+        <p class="subtitle">Bengaluru Namma Metro · Offline Route &amp; Fare Explorer</p>
       </div>
     </div>
-    <div class="mode-pill" id="mode-indicator" aria-live="polite">
-      <span class="mode-dot" aria-hidden="true"></span>
-      <span id="mode-label">Ready</span>
+    <div class="header-status">
+      <div class="status-pill" id="server-indicator" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="server-label">Checking server...</span>
+      </div>
+      <div class="mode-pill" id="mode-indicator" aria-live="polite" hidden>
+        <span id="mode-label"></span>
+      </div>
     </div>
   </header>
 
   <main class="workspace">
     <section class="panel flow-panel" aria-labelledby="flow-heading">
       <div class="panel-header">
-        <h2 id="flow-heading">Tool Flow &amp; Route Trace</h2>
-        <span class="panel-meta" id="trace-step-count">0 calls</span>
+        <div class="panel-title-group">
+          <h2 id="flow-heading">Route &amp; Tool Trace</h2>
+          <span class="panel-meta" id="trace-step-count">0 calls</span>
+        </div>
+        <button type="button" class="ghost-btn" id="toggle-json-btn" hidden>
+          Show JSON
+        </button>
       </div>
+
       <div class="flow-body" id="flow-body" aria-live="polite">
         <div class="empty-state" id="flow-empty">
-          <p class="empty-title">No trace yet</p>
+          <div class="pipeline-preview" aria-hidden="true">
+            <span class="pipe-chip">station_lookup</span>
+            <span class="pipe-arrow">→</span>
+            <span class="pipe-chip">station_lookup</span>
+            <span class="pipe-arrow">→</span>
+            <span class="pipe-chip">plan_route</span>
+            <span class="pipe-arrow">→</span>
+            <span class="pipe-chip">get_fare</span>
+          </div>
+          <p class="empty-title">Ready to trace your journey</p>
           <p class="empty-copy">
-            Send a question or select one of the sample buttons to watch each
-            recorded tool call replay in order.
+            Ask a Namma Metro route question on the right. Every station lookup,
+            line interchange, and fare chart read will appear here in order.
           </p>
         </div>
       </div>
+
       <div class="trace-meta" id="trace-meta" hidden></div>
     </section>
 
     <section class="panel chat-panel" aria-labelledby="chat-heading">
       <div class="panel-header">
-        <h2 id="chat-heading">Ask Friday</h2>
-        <span class="panel-meta">English · Phase 1</span>
+        <div class="panel-title-group">
+          <h2 id="chat-heading">Ask Friday</h2>
+          <span class="panel-meta">English</span>
+        </div>
+        <button type="button" class="ghost-btn" id="clear-btn">Clear</button>
       </div>
 
       <div class="chat-messages" id="chat-messages" role="log" aria-live="polite">
         <div class="message assistant intro-message">
-          <div class="message-role">Friday</div>
-          <div class="message-text">
-            Pick a sample route question below or type your own. Every station,
-            route, and fare shown comes strictly from the returned tool trace.
+          <div class="message-head">
+            <span class="message-role">Friday</span>
           </div>
+          <div class="message-text">Where are you travelling today? Every route, interchange, and fare comes directly from verified Namma Metro tool results.</div>
         </div>
       </div>
 
       <div class="sample-section" aria-label="Sample questions">
-        <p class="sample-label">Sample questions</p>
+        <p class="sample-label">Try a sample</p>
         <div class="sample-grid">
           <button
             type="button"
             class="sample-btn"
             data-question="How do I get from S.G. Palya to Delta Electronics Bommasandra?"
           >
-            How do I get from S.G. Palya to Delta Electronics Bommasandra?
+            S.G. Palya → Delta Electronics Bommasandra
           </button>
           <button
             type="button"
             class="sample-btn"
             data-question="How do I get from Whitefield (Kadugodi) to Electronic City?"
           >
-            How do I get from Whitefield (Kadugodi) to Electronic City?
+            Whitefield (Kadugodi) → Electronic City
           </button>
           <button
             type="button"
             class="sample-btn"
             data-question="If I travel from Kalena Agrahara to Silk Board, where do I change lines?"
           >
-            If I travel from Kalena Agrahara to Silk Board, where do I change lines?
+            Kalena Agrahara → Silk Board (interchange)
           </button>
           <button
             type="button"
             class="sample-btn"
             data-question="How do I get from Indiranagar to Silk Board?"
           >
-            How do I get from Indiranagar to Silk Board?
+            Indiranagar → Silk Board
           </button>
         </div>
       </div>
@@ -102,7 +125,7 @@
           type="text"
           maxlength="300"
           autocomplete="off"
-          placeholder="Ask how to travel between two metro stations..."
+          placeholder="e.g. How do I reach Bommasandra from SG Palya?"
           required
         >
         <button type="submit" id="send-btn">Send</button>
@@ -114,6 +137,6 @@
     Times are approximate. Fares from BMRCL chart dated 14 Feb 2025. Independent project, not affiliated with BMRCL. Map data © OpenStreetMap contributors.
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
