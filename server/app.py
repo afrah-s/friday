@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from agent.local_slm import run_local_agent
 from agent.loop import run_agent
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +28,7 @@ MAX_QUESTION_LENGTH = 300
 RATE_LIMIT_MAX_REQUESTS = 5
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 DEFAULT_MODE = "recorded"
-ALLOWED_MODES: frozenset[str] = frozenset({"recorded", "live"})
+ALLOWED_MODES: frozenset[str] = frozenset({"recorded", "local", "live"})
 
 logger = logging.getLogger("friday.server")
 
@@ -58,7 +59,7 @@ class AskResponse(BaseModel):
 
     answer: str
     trace: dict[str, Any]
-    mode: Literal["live", "recorded"]
+    mode: Literal["live", "local", "recorded"]
 
 
 def _scrub_secrets(text: str) -> str:
@@ -90,14 +91,14 @@ def _get_allowed_origins() -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
-def _get_mode() -> Literal["live", "recorded"]:
+def _get_mode() -> Literal["live", "local", "recorded"]:
     raw = os.getenv("FRIDAY_MODE", "").strip().lower()
     if not raw:
         return DEFAULT_MODE
     if raw not in ALLOWED_MODES:
         raise HTTPException(
             status_code=500,
-            detail="Invalid FRIDAY_MODE configuration. Expected 'recorded' or 'live'.",
+            detail="Invalid FRIDAY_MODE configuration. Expected 'recorded', 'local', or 'live'.",
         )
     return raw  # type: ignore[return-value]
 
@@ -178,6 +179,20 @@ def create_app(recorded_dir: Path | None = None) -> FastAPI:
             if not isinstance(answer, str):
                 answer = ""
             return AskResponse(answer=answer, trace=trace, mode="recorded")
+
+        if mode == "local":
+            try:
+                result = run_local_agent(payload.question)
+            except (RuntimeError, OSError, TimeoutError) as exc:
+                safe_detail = _scrub_secrets(str(exc))
+                logger.warning("Local agent request failed: %s", type(exc).__name__)
+                raise HTTPException(status_code=502, detail=safe_detail) from None
+
+            return AskResponse(
+                answer=_scrub_secrets(result.answer),
+                trace=_sanitize_value(result.trace.to_dict()),
+                mode="local",
+            )
 
         try:
             result = run_agent(payload.question)
