@@ -68,7 +68,7 @@ def get_local_model_name() -> str:
     return os.getenv(LOCAL_MODEL_ENV_VAR, "").strip() or DEFAULT_LOCAL_MODEL
 
 
-def extract_with_ollama(question: str) -> tuple[ExtractedQuery, str]:
+def extract_with_ollama(question: str, *, language: str = "en") -> tuple[ExtractedQuery, str]:
     """Call local Ollama once with structured JSON output and think=false."""
     model = get_local_model_name()
     payload = {
@@ -78,7 +78,12 @@ def extract_with_ollama(question: str) -> tuple[ExtractedQuery, str]:
         "format": EXTRACTION_SCHEMA,
         "options": {"temperature": 0, "num_ctx": 1024, "num_predict": 128},
         "messages": [
-            {"role": "system", "content": EXTRACTION_PROMPT},
+            {"role": "system", "content": EXTRACTION_PROMPT if language == "en" else (
+                "Extract a Bengaluru Metro journey from the user's Hindi or Kannada message. "
+                "Return intent route with origin and destination, or unknown with null fields. "
+                "Transliterate station names into Latin-script English spelling. "
+                "Preserve the station identity and never invent a station."
+            )},
             {"role": "user", "content": question},
         ],
     }
