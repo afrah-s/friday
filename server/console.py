@@ -55,9 +55,102 @@ class Question(BaseModel):
 
 
 def _is_station_reply(text: str) -> bool:
-    return len(text) <= 150 and not re.search(
-        r"\b(from|to|how|what|where|why|route|fare|please|again)\b|[?\n]", text, re.I
+    cleaned = text.strip()
+    if not cleaned or len(cleaned) > 60 or len(cleaned.split()) > 4:
+        return False
+    if re.search(r"[,।?!;\n]", cleaned):
+        return False
+    return not re.search(
+        r"\b(from|to|how|what|where|why|route|fare|please|again|want|need|am|in|at|near)\b|"
+        r"(मैं|में|मुझ|जाना|जाएं|कैसे|पहुंच|नज़दीकी|से|है|ಹೋಗ|ನಾನು|ನನಗೆ|ಹೇಗೆ|ಇಂದ|ನಲ್ಲಿ)",
+        cleaned,
+        re.I,
     )
+
+
+def _localize_route_answer(
+    language: str,
+    journey: dict[str, Any],
+    nearby_notes: list[dict[str, Any]],
+) -> str:
+    """Build Hindi or Kannada route text strictly from verified tool results."""
+    lines: list[str] = []
+    if language == "hi":
+        for note in nearby_notes:
+            lines.append(
+                f"{note['area']} के सबसे नज़दीकी स्टेशन: {note['station']} "
+                f"(लगभग {note['distance_km']:.1f} कि.मी.)।"
+            )
+        legs = journey.get("legs") or []
+        interchanges = journey.get("interchanges") or []
+        for idx, leg in enumerate(legs):
+            st_count = leg.get("stations_in_leg", 0)
+            st_word = "स्टेशन"
+            if idx == 0:
+                lines.append(
+                    f"{leg['line']} लाइन पर {leg['from_station_name']} से "
+                    f"{leg['to_station_name']} तक {st_count} {st_word} जाएँ।"
+                )
+            else:
+                lines.append(
+                    f"{leg['from_station_name']} पर {leg['line']} लाइन बदलें और "
+                    f"{leg['to_station_name']} तक {st_count} {st_word} जाएँ।"
+                )
+        total = journey.get("stations_travelled")
+        fare = journey.get("fare_rs")
+        fare_part = (
+            f"मूल किराया: ₹{fare} (स्मार्ट कार्ड / NCMC छूट से पहले)।"
+            if fare is not None
+            else "किराया उपलब्ध नहीं है।"
+        )
+        lines.append(f"कुल स्टेशन: {total}। {fare_part}")
+        return "\n".join(lines)
+
+    # Kannada (kn)
+    for note in nearby_notes:
+        lines.append(
+            f"{note['area']} ಗೆ ಹತ್ತಿರದ ನಿಲ್ದಾಣ: {note['station']} "
+            f"(ಸುಮಾರು {note['distance_km']:.1f} ಕಿ.ಮೀ.)."
+        )
+    legs = journey.get("legs") or []
+    for idx, leg in enumerate(legs):
+        st_count = leg.get("stations_in_leg", 0)
+        st_word = "ನಿಲ್ದಾಣ" if st_count == 1 else "ನಿಲ್ದಾಣಗಳು"
+        if idx == 0:
+            lines.append(
+                f"{leg['line']} ಲೈನ್‌ನಲ್ಲಿ {leg['from_station_name']} ನಿಂದ "
+                f"{leg['to_station_name']} ವರೆಗೆ {st_count} {st_word} ಪ್ರಯಾಣಿಸಿ."
+            )
+        else:
+            lines.append(
+                f"{leg['from_station_name']} ನಲ್ಲಿ {leg['line']} ಲೈನ್ ಬದಲಿಸಿ, "
+                f"{leg['to_station_name']} ವರೆಗೆ {st_count} {st_word} ಪ್ರಯಾಣಿಸಿ."
+            )
+    total = journey.get("stations_travelled")
+    fare = journey.get("fare_rs")
+    fare_part = (
+        f"ಮೂಲ ದರ: ₹{fare} (ಸ್ಮಾರ್ಟ್ ಕಾರ್ಡ್ / NCMC ರಿಯಾಯಿತಿಗೆ ಮೊದಲು)."
+        if fare is not None
+        else "ದರ ಲಭ್ಯವಿಲ್ಲ."
+    )
+    lines.append(f"ಒಟ್ಟು ನಿಲ್ದಾಣಗಳು: {total}. {fare_part}")
+    return "\n".join(lines)
+
+
+def _localize_non_route_answer(language: str, answer_text: str) -> str:
+    """Translate standard clarification/unknown prompts into Hindi or Kannada."""
+    not_found = re.search(r"Could not find a Namma Metro station matching '([^']+)'", answer_text, re.I)
+    if language == "hi":
+        if not_found:
+            return f"मुझे '{not_found.group(1)}' से मेल खाने वाला कोई नम्मा मेट्रो स्टेशन नहीं मिला। आपका मतलब कौन सा स्टेशन था?"
+        if "Which station did you mean?" in answer_text or "Which one did you mean?" in answer_text:
+            return "एक से ज़्यादा स्टेशन मिले। कृपया सही स्टेशन का नाम बताएँ।"
+        return "कृपया अपना शुरुआती और मंज़िल का मेट्रो स्टेशन बताएँ।"
+    if not_found:
+        return f"'{not_found.group(1)}' ಗೆ ಹೊಂದಾಣಿಕೆಯಾಗುವ ನಮ್ಮ ಮೆಟ್ರೋ ನಿಲ್ದಾಣ ಸಿಗಲಿಲ್ಲ. ನೀವು ಯಾವ ನಿಲ್ದಾಣವನ್ನು ಉದ್ದೇಶಿಸಿದ್ದೀರಿ?"
+    if "Which station did you mean?" in answer_text or "Which one did you mean?" in answer_text:
+        return "ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ನಿಲ್ದಾಣಗಳು ಕಂಡುಬಂದಿವೆ. ದಯವಿಟ್ಟು ಸರಿಯಾದ ನಿಲ್ದಾಣದ ಹೆಸರನ್ನು ತಿಳಿಸಿ."
+    return "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರಾರಂಭ ಮತ್ತು ಗಮ್ಯಸ್ಥಾನದ ಮೆಟ್ರೋ ನಿಲ್ದಾಣಗಳನ್ನು ತಿಳಿಸಿ."
 
 
 @app.get("/")
@@ -212,7 +305,20 @@ def ask(payload: Question):
         if event.get("tool_name") == "get_fare" and not data.get("error"):
             journey.update({"fare_rs": data.get("fare_rs")})
     answer_text = _console_answer(result.answer)
-    if nearby_notes and journey.get("legs"):
+    if payload.language in ("hi", "kn"):
+        if journey.get("legs"):
+            answer_text = _localize_route_answer(payload.language, journey, nearby_notes)
+        elif nearby_notes and not (extracted and extracted.origin and extracted.destination):
+            note = nearby_notes[0]
+            alts = ", ".join(f"{s['stop_name']} ({s['distance_km']:.1f} km)" for s in note["alternatives"])
+            answer_text = (
+                f"{note['area']} के सबसे नज़दीकी मेट्रो स्टेशन: {alts}।"
+                if payload.language == "hi"
+                else f"{note['area']} ಗೆ ಹತ್ತಿರದ ಮೆಟ್ರೋ ನಿಲ್ದಾಣಗಳು: {alts}."
+            )
+        else:
+            answer_text = _localize_non_route_answer(payload.language, answer_text)
+    elif nearby_notes and journey.get("legs"):
         prefix = "\n".join(
             f"Nearest station to {note['area']}: {note['station']} (approx. {note['distance_km']:.1f} km)."
             for note in nearby_notes
@@ -287,41 +393,64 @@ def _transcribe_in_voice_environment(audio: bytes, language: str = "en") -> str:
 class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2500)
     language: Literal["en", "hi", "kn"] = "en"
+    fallback_text: str | None = Field(default=None, max_length=2500)
 
 
-def _synthesize(text: str, language: str = "en") -> bytes:
+def _synthesize(text: str, language: str = "en", fallback_text: str | None = None) -> tuple[bytes, bool]:
     # Windows SAPI writes PCM audio to a file so the browser can analyse playback.
     if os.name != "nt":
         raise RuntimeError("Local speech synthesis requires Windows System.Speech.")
+    culture = {"hi": "hi-IN", "kn": "kn-IN"}.get(language, "")
     script = (
         "[Console]::InputEncoding = [System.Text.UTF8Encoding]::new(); "
         "Add-Type -AssemblyName System.Speech; "
         "$s = [System.Speech.Synthesis.SpeechSynthesizer]::new(); "
-        "try { if ($env:FRIDAY_CULTURE) { "
+        "try { "
+        "$usedFallback = $false; "
+        "if ($env:FRIDAY_CULTURE) { "
         "$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq $env:FRIDAY_CULTURE } | Select-Object -First 1; "
-        "if (!$v) { throw 'Requested local voice is not installed' }; $s.SelectVoice($v.VoiceInfo.Name) }; "
+        "if ($v) { $s.SelectVoice($v.VoiceInfo.Name) } else { $usedFallback = $true } }; "
         "$s.SetOutputToWaveFile($env:FRIDAY_WAV_PATH); "
-        "$s.Speak([Console]::In.ReadToEnd()); } finally { $s.Dispose() }"
+        "$msg = if ($usedFallback -and $env:FRIDAY_FALLBACK_TEXT) { $env:FRIDAY_FALLBACK_TEXT } else { [Console]::In.ReadToEnd() }; "
+        "$s.Speak($msg); "
+        "if ($usedFallback) { Write-Output 'FALLBACK' } "
+        "} finally { $s.Dispose() }"
     )
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "speech.wav"
-        subprocess.run(
+        env = {
+            **os.environ,
+            "FRIDAY_WAV_PATH": str(path),
+            "FRIDAY_CULTURE": culture,
+            "FRIDAY_FALLBACK_TEXT": prepare_for_speech(fallback_text) if fallback_text else "",
+        }
+        proc = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
             input=prepare_for_speech(text).encode("utf-8"), capture_output=True,
-            env={**os.environ, "FRIDAY_WAV_PATH": str(path),
-                 "FRIDAY_CULTURE": {"hi": "hi-IN", "kn": "kn-IN"}.get(language, "")}, timeout=45, check=True,
+            env=env, timeout=45, check=True,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
-        return path.read_bytes()
+        return path.read_bytes(), b"FALLBACK" in (proc.stdout or b"")
 
 
 @app.post("/console-api/speech")
 def speech(payload: SpeechRequest):
     try:
-        audio = _synthesize(payload.text) if payload.language == "en" else _synthesize(payload.text, payload.language)
+        result = (
+            _synthesize(payload.text)
+            if payload.language == "en"
+            else _synthesize(payload.text, payload.language, payload.fallback_text)
+        )
+        if isinstance(result, tuple):
+            audio, used_fallback = result
+        else:
+            audio, used_fallback = result, False
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         raise HTTPException(503, "Local speech output is unavailable. Check the Windows voice installed for the selected language.") from exc
-    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+    headers = {"Cache-Control": "no-store"}
+    if used_fallback:
+        headers["X-Friday-Voice-Fallback"] = "1"
+    return Response(audio, media_type="audio/wav", headers=headers)
 
 
 @app.post("/console-api/transcribe")

@@ -51,6 +51,21 @@ def test_lookup_area_exact_alias_and_unknown() -> None:
     assert lookup_area("") is None
 
 
+@pytest.mark.parametrize("query,expected", [
+    ("Kormangal", "Koramangala"),
+    ("Koramangla", "Koramangala"),
+    ("Jayanagar 4th block", "Jayanagar 4th Block"),
+])
+def test_lookup_area_spelling_variants(query: str, expected: str) -> None:
+    match = lookup_area(query)
+    assert match is not None
+    assert match.area == expected
+
+
+def test_lookup_area_fuzzy_does_not_guess_unrelated_name() -> None:
+    assert lookup_area("Atlantis") is None
+
+
 def test_nearest_to_area_koramangala() -> None:
     result = nearest_to_area("Koramangala", limit=3)
     assert result is not None

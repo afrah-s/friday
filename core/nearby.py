@@ -7,6 +7,7 @@ No station IDs or fares are hardcoded here.
 from __future__ import annotations
 
 import csv
+import difflib
 import math
 import re
 from dataclasses import dataclass
@@ -153,7 +154,13 @@ def lookup_area(text: str, areas_csv: Path | str | None = None) -> AreaMatch | N
         return None
     key = str(Path(areas_csv).resolve()) if areas_csv is not None else None
     index = _load_areas(key)
-    return index.get(norm)
+    if norm in index:
+        return index[norm]
+    if len(norm) >= 5:
+        matches = difflib.get_close_matches(norm, index.keys(), n=1, cutoff=0.82)
+        if matches:
+            return index[matches[0]]
+    return None
 
 
 def nearest_to_area(

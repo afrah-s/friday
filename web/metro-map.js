@@ -1,6 +1,17 @@
-// Local interactive SVG Bengaluru Metro map with route highlighting,
-// animated interchanges, zoom/pan, and station search. No external libs or tiles.
+// Local interactive SVG Bengaluru Metro map with:
+// - Live animated metro train gliding from origin -> interchange -> destination
+// - Progressive trail reveal, interchange transfer pause + color morph, Replay button
+// - Collision-free zoom-aware labels with leader lines
+// - GPS "Near me", zoom/pan, station search. Zero external libs or tiles.
+
+let _activeTrainRaf = 0;
+
 async function renderMetroMap(container, onJourney, activeJourney = null) {
+  if (_activeTrainRaf) {
+    cancelAnimationFrame(_activeTrainRaf);
+    _activeTrainRaf = 0;
+  }
+
   const ns = "http://www.w3.org/2000/svg";
   const make = (tag, text, cls) => {
     const node = document.createElement(tag);
@@ -36,15 +47,17 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
     container.replaceChildren();
 
     const colors = {
-      purple: "#ac63db",
-      green: "#35bd78",
-      yellow: "#ffda43",
-      pink: "#ff69ad",
-      blue: "#64aaff",
+      purple: "#9b51e0",
+      green: "#22c55e",
+      yellow: "#facc15",
+      pink: "#f43f8f",
+      blue: "#38bdf8",
     };
     const normLine = line => String(line || "").toLowerCase().split(" ")[0];
-    const lineColor = line => colors[normLine(line)] || "#a8b3bd";
+    const lineColor = line => colors[normLine(line)] || "#94a3b8";
     const edgeKey = (a, b, line) => `${a}|${b}|${normLine(line)}`;
+    const shortLabel = name =>
+      String(name || "").replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
 
     // Geographic projection into 1000x680 world coordinates.
     const WORLD_W = 1000;
@@ -71,7 +84,7 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       ])
     );
 
-    // Build per-line undirected adjacency for recovering exact leg paths.
+    // Per-line adjacency for recovering exact leg paths.
     const adjByLine = new Map();
     const addAdj = (lKey, a, b) => {
       if (!adjByLine.has(lKey)) adjByLine.set(lKey, new Map());
@@ -81,9 +94,7 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       if (!g.get(a).includes(b)) g.get(a).push(b);
       if (!g.get(b).includes(a)) g.get(b).push(a);
     };
-    for (const edge of edges) {
-      addAdj(normLine(edge.line), edge.from, edge.to);
-    }
+    for (const edge of edges) addAdj(normLine(edge.line), edge.from, edge.to);
 
     const bfsLegPath = (lKey, start, goal) => {
       const g = adjByLine.get(lKey);
@@ -110,7 +121,6 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       return path.reverse();
     };
 
-    // Resolve active route segments, stations, endpoints, and interchanges.
     const hasRoute = Boolean(activeJourney?.legs?.length);
     const activeEdgeKeys = new Set();
     const activeStationIds = new Set();
@@ -129,43 +139,20 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
         const path = bfsLegPath(lKey, leg.from_station, leg.to_station);
         for (const sid of path) activeStationIds.add(sid);
         for (let i = 0; i < path.length - 1; i += 1) {
-          const a = path[i];
-          const b = path[i + 1];
-          activeEdgeKeys.add(edgeKey(a, b, lKey));
-          activeEdgeKeys.add(edgeKey(b, a, lKey));
+          activeEdgeKeys.add(edgeKey(path[i], path[i + 1], lKey));
+          activeEdgeKeys.add(edgeKey(path[i + 1], path[i], lKey));
         }
-        orderedRouteSegments.push({ line: leg.line, lKey, path });
+        orderedRouteSegments.push({
+          line: leg.line,
+          lKey,
+          path,
+          fromName: leg.from_station_name,
+          toName: leg.to_station_name,
+        });
       }
     }
 
-    // Active journey summary banner (lines, interchange, stations, fare).
-    if (hasRoute) {
-      const banner = make("div", null, "map-route-banner");
-      const chips = make("div", null, "map-route-chips");
-      activeJourney.legs.forEach((leg, i) => {
-        const badge = make("span", leg.line, "map-line-chip");
-        badge.style.setProperty("--chip-color", lineColor(leg.line));
-        if (normLine(leg.line) === "yellow") badge.classList.add("is-yellow");
-        chips.append(badge);
-        if (activeJourney.interchanges?.[i]) {
-          chips.append(
-            make("span", "◇ " + activeJourney.interchanges[i].stop_name, "map-change-chip")
-          );
-        }
-      });
-      const stats = make("div", null, "map-route-stats");
-      stats.append(
-        make("span", `${activeJourney.stations_travelled} stations`),
-        make(
-          "strong",
-          activeJourney.fare_rs == null ? "Fare unavailable" : `₹${activeJourney.fare_rs}`
-        )
-      );
-      banner.append(chips, stats);
-      container.append(banner);
-    }
-
-    // Top toolbar: station search + zoom controls.
+    // Toolbar: station search + Near me + Replay + zoom controls.
     const toolbar = make("div", null, "map-toolbar");
     const searchInput = make("input", null, "map-search");
     searchInput.type = "search";
@@ -180,14 +167,19 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
 
     const zoomGroup = make("div", null, "map-zoom-group");
     const nearMeBtn = make("button", "◎ Near me", "map-tool-btn map-near-btn");
+    const replayBtn = hasRoute ? make("button", "↻ Replay", "map-tool-btn map-replay-btn") : null;
     const zoomOutBtn = make("button", "−", "map-tool-btn");
-    const zoomResetBtn = make("button", "Reset", "map-tool-btn");
+    const zoomResetBtn = make("button", "Fit", "map-tool-btn");
     const zoomInBtn = make("button", "+", "map-tool-btn");
-    for (const btn of [nearMeBtn, zoomOutBtn, zoomResetBtn, zoomInBtn]) btn.type = "button";
+    for (const btn of [nearMeBtn, replayBtn, zoomOutBtn, zoomResetBtn, zoomInBtn].filter(Boolean)) {
+      btn.type = "button";
+    }
     nearMeBtn.setAttribute("aria-label", "Find nearest metro stations using GPS");
     zoomOutBtn.setAttribute("aria-label", "Zoom out");
     zoomInBtn.setAttribute("aria-label", "Zoom in");
-    zoomGroup.append(nearMeBtn, zoomOutBtn, zoomResetBtn, zoomInBtn);
+    zoomGroup.append(nearMeBtn);
+    if (replayBtn) zoomGroup.append(replayBtn);
+    zoomGroup.append(zoomOutBtn, zoomResetBtn, zoomInBtn);
 
     const nearbyBar = make("div", null, "map-nearby-bar");
     nearbyBar.hidden = true;
@@ -195,7 +187,38 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
     toolbar.append(searchInput, datalist, zoomGroup);
     container.append(toolbar, nearbyBar);
 
-    // SVG canvas with interactive viewBox pan/zoom.
+    // Active route summary banner with live train leg status pill.
+    let livePill = null;
+    if (hasRoute) {
+      const banner = make("div", null, "map-route-banner");
+      const chips = make("div", null, "map-route-chips");
+      activeJourney.legs.forEach((leg, i) => {
+        const badge = make("span", leg.line, "map-line-chip");
+        badge.style.setProperty("--chip-color", lineColor(leg.line));
+        if (normLine(leg.line) === "yellow") badge.classList.add("is-yellow");
+        chips.append(badge);
+        if (activeJourney.interchanges?.[i]) {
+          chips.append(
+            make("span", "◇ " + shortLabel(activeJourney.interchanges[i].stop_name), "map-change-chip")
+          );
+        }
+      });
+      const stats = make("div", null, "map-route-stats");
+      livePill = make("span", "Live route", "train-live-pill");
+      stats.append(
+        livePill,
+        make("span", `${activeJourney.stations_travelled} stops`),
+        make(
+          "strong",
+          activeJourney.fare_rs == null ? "N/A" : `₹${activeJourney.fare_rs}`
+        )
+      );
+      banner.append(chips, stats);
+      container.append(banner);
+    }
+
+    // SVG canvas wrapper.
+    const canvasWrap = make("div", null, "map-canvas-wrap");
     const svg = svgEl("svg", {
       class: hasRoute ? "metro-map has-route" : "metro-map",
       role: "img",
@@ -204,7 +227,7 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
 
     const defs = svgEl("defs");
     const glow = svgEl("filter", { id: "route-glow", x: "-30%", y: "-30%", width: "160%", height: "160%" });
-    glow.append(svgEl("feGaussianBlur", { stdDeviation: "4", result: "blur" }));
+    glow.append(svgEl("feGaussianBlur", { stdDeviation: "3.5", result: "blur" }));
     const merge = svgEl("feMerge");
     merge.append(svgEl("feMergeNode", { in: "blur" }), svgEl("feMergeNode", { in: "SourceGraphic" }));
     glow.append(merge);
@@ -214,10 +237,13 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
     const baseLayer = svgEl("g", { class: "map-layer-base" });
     const routeLayer = svgEl("g", { class: "map-layer-route" });
     const stationLayer = svgEl("g", { class: "map-layer-stations" });
+    const trainLayer = svgEl("g", { class: "map-layer-train" });
     const labelLayer = svgEl("g", { class: "map-layer-labels" });
-    svg.append(baseLayer, routeLayer, stationLayer, labelLayer);
+    svg.append(baseLayer, routeLayer, stationLayer, trainLayer, labelLayer);
+    canvasWrap.append(svg);
+    container.append(canvasWrap);
 
-    // Draw base network edges (dimmed when a route is active).
+    // Base network edges.
     for (const edge of edges) {
       const a = points.get(edge.from);
       const b = points.get(edge.to);
@@ -225,19 +251,17 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       const active = activeEdgeKeys.has(edgeKey(edge.from, edge.to, edge.line));
       baseLayer.append(
         svgEl("line", {
-          x1: a.x,
-          y1: a.y,
-          x2: b.x,
-          y2: b.y,
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
           stroke: lineColor(edge.line),
-          "stroke-width": hasRoute ? 2.2 : 3.5,
+          "stroke-width": hasRoute ? 2.2 : 3.6,
           "stroke-linecap": "round",
           class: hasRoute && !active ? "map-edge is-dimmed" : "map-edge",
         })
       );
     }
 
-    // Draw highlighted route legs with glow + animated flow.
+    // Active route SVG paths (kept for train geometry & progressive reveal).
+    const animatedLegs = [];
     for (const seg of orderedRouteSegments) {
       const coords = seg.path
         .map(id => points.get(id))
@@ -247,46 +271,42 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       const d = "M " + coords.join(" L ");
       const color = lineColor(seg.line);
 
-      routeLayer.append(
-        svgEl("path", {
-          d,
-          fill: "none",
-          stroke: color,
-          "stroke-width": 5.5,
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-          filter: "url(#route-glow)",
-          class: "map-route-leg",
-        })
-      );
-      routeLayer.append(
-        svgEl("path", {
-          d,
-          fill: "none",
-          stroke: seg.lKey === "yellow" ? "#1c1705" : "#ffffff",
-          "stroke-width": 1.6,
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-          "stroke-dasharray": "6 10",
-          class: "map-route-flow",
-        })
-      );
+      const baseLeg = svgEl("path", {
+        d, fill: "none", stroke: color, "stroke-width": 5.5,
+        "stroke-linecap": "round", "stroke-linejoin": "round",
+        opacity: 0.28,
+      });
+      const trailLeg = svgEl("path", {
+        d, fill: "none", stroke: color, "stroke-width": 6,
+        "stroke-linecap": "round", "stroke-linejoin": "round",
+        filter: "url(#route-glow)",
+      });
+      const flowLeg = svgEl("path", {
+        d, fill: "none",
+        stroke: seg.lKey === "yellow" ? "#1c1705" : "#ffffff",
+        "stroke-width": 1.6,
+        "stroke-linecap": "round", "stroke-linejoin": "round",
+        "stroke-dasharray": "6 10",
+        class: "map-route-flow",
+      });
+      routeLayer.append(baseLeg, trailLeg, flowLeg);
+      animatedLegs.push({ seg, trailLeg, color });
     }
 
-    // Journey planner dropdown controls.
+    // Journey selector controls.
     const from = make("select");
     const to = make("select");
     from.setAttribute("aria-label", "Origin station");
     to.setAttribute("aria-label", "Destination station");
     for (const select of [from, to]) {
-      select.append(new Option("Select station", ""));
+      select.append(new Option("From / To station", ""));
       sortedStations.forEach(s => select.append(new Option(s.name, s.id)));
     }
     if (originId && points.has(originId)) from.value = originId;
     if (destId && points.has(destId)) to.value = destId;
 
     const controls = make("div", null, "map-controls");
-    const go = make("button", "Show journey");
+    const go = make("button", "Plan route");
     go.type = "button";
     go.addEventListener("click", () => {
       if (points.has(from.value) && points.has(to.value) && from.value !== to.value) {
@@ -297,10 +317,7 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
     const update = () => {
       go.disabled = !from.value || !to.value || from.value === to.value;
       stationLayer.querySelectorAll(".map-station").forEach(dot => {
-        dot.classList.toggle(
-          "selected",
-          dot.dataset.id === from.value || dot.dataset.id === to.value
-        );
+        dot.classList.toggle("selected", dot.dataset.id === from.value || dot.dataset.id === to.value);
       });
     };
     for (const select of [from, to]) select.addEventListener("change", update);
@@ -314,7 +331,7 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       update();
     };
 
-    // Draw station dots + pulsing interchange rings.
+    // Draw stations & pulsing interchange rings.
     for (const point of points.values()) {
       const isOrigin = point.id === originId;
       const isDest = point.id === destId;
@@ -323,22 +340,14 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
 
       if (isInterchange) {
         stationLayer.append(
-          svgEl("circle", {
-            cx: point.x,
-            cy: point.y,
-            r: 8.5,
-            class: "map-interchange-pulse",
-          })
+          svgEl("circle", { cx: point.x, cy: point.y, r: 9, class: "map-interchange-pulse" })
         );
       }
 
       const dot = svgEl("circle", {
-        cx: point.x,
-        cy: point.y,
-        r: isOrigin || isDest ? 5.8 : isInterchange ? 5.2 : isActive ? 3.8 : 2.8,
-        tabindex: 0,
-        role: "button",
-        "aria-label": point.name,
+        cx: point.x, cy: point.y,
+        r: isOrigin || isDest ? 6 : isInterchange ? 5.4 : isActive ? 3.8 : 2.9,
+        tabindex: 0, role: "button", "aria-label": point.name,
       });
       dot.classList.add("map-station");
       if (hasRoute && !isActive) dot.classList.add("is-dimmed");
@@ -360,10 +369,7 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       stationLayer.append(dot);
     }
 
-    // Shorten display names for clean on-map labels (full name remains in <title> and banner).
-    const shortLabel = name => String(name || "").replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
-
-    // Collision-free label layout with subtle leader lines.
+    // Collision-free zoom-aware label layout with leader lines.
     const routeLabelItems = [];
     if (hasRoute) {
       if (originId && points.has(originId)) {
@@ -379,8 +385,7 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       }
     }
 
-    const boxesOverlap = (a, b) =>
-      !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2);
+    const boxesOverlap = (a, b) => !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2);
 
     const layoutRouteLabels = () => {
       labelLayer.querySelectorAll(".map-label, .map-label-leader").forEach(el => el.remove());
@@ -392,15 +397,12 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       const padX = 5 * s;
       const padY = 3 * s;
       const lineH = fontSize * 1.3;
-
       const cx = routeLabelItems.reduce((sum, item) => sum + item.point.x, 0) / routeLabelItems.length;
       const cy = routeLabelItems.reduce((sum, item) => sum + item.point.y, 0) / routeLabelItems.length;
-
-      // Treat active route dots as obstacles so labels never sit on top of stations.
       const obstacles = [...activeStationIds]
         .map(id => points.get(id))
         .filter(Boolean)
-        .map(p => ({ x1: p.x - 9 * s, y1: p.y - 9 * s, x2: p.x + 9 * s, y2: p.y + 9 * s }));
+        .map(p => ({ x1: p.x - 10 * s, y1: p.y - 10 * s, x2: p.x + 10 * s, y2: p.y + 10 * s }));
       const placed = [];
 
       for (const item of routeLabelItems) {
@@ -408,34 +410,28 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
         const w = item.text.length * charW + padX * 2;
         const preferRight = p.x >= cx;
         const preferDown = p.y >= cy;
-
         const baseCandidates = [
-          { dx: preferRight ? 18 : -18, dy: 0, anchor: preferRight ? "start" : "end" },
-          { dx: preferRight ? -18 : 18, dy: 0, anchor: preferRight ? "end" : "start" },
-          { dx: 0, dy: preferDown ? 26 : -22, anchor: "middle" },
-          { dx: 0, dy: preferDown ? -22 : 26, anchor: "middle" },
-          { dx: 18, dy: -20, anchor: "start" },
-          { dx: -18, dy: -20, anchor: "end" },
-          { dx: 18, dy: 24, anchor: "start" },
-          { dx: -18, dy: 24, anchor: "end" },
+          { dx: preferRight ? 20 : -20, dy: 0, anchor: preferRight ? "start" : "end" },
+          { dx: preferRight ? -20 : 20, dy: 0, anchor: preferRight ? "end" : "start" },
+          { dx: 0, dy: preferDown ? 30 : -24, anchor: "middle" },
+          { dx: 0, dy: preferDown ? -24 : 30, anchor: "middle" },
+          { dx: 20, dy: -22, anchor: "start" },
+          { dx: -20, dy: -22, anchor: "end" },
+          { dx: 20, dy: 26, anchor: "start" },
+          { dx: -20, dy: 26, anchor: "end" },
         ];
-
         const makeBox = (tx, ty, anchor) => {
           const x1 = anchor === "start" ? tx - padX : anchor === "end" ? tx - w + padX : tx - w / 2;
           return { x1, y1: ty - lineH + padY, x2: x1 + w, y2: ty + padY * 1.5 };
         };
-
         let chosen = null;
         for (const mult of [1, 1.8, 2.7, 3.6]) {
           for (const c of baseCandidates) {
             const tx = p.x + c.dx * s * mult;
             const ty = p.y + c.dy * s * mult + fontSize * 0.35;
             const box = makeBox(tx, ty, c.anchor);
-            if (
-              placed.every(b => !boxesOverlap(box, b)) &&
-              obstacles.every(b => !boxesOverlap(box, b))
-            ) {
-              chosen = { tx, ty, anchor: c.anchor, box, leader: mult > 1 || Math.hypot(c.dx, c.dy) > 16 };
+            if (placed.every(b => !boxesOverlap(box, b)) && obstacles.every(b => !boxesOverlap(box, b))) {
+              chosen = { tx, ty, anchor: c.anchor, box, leader: true };
               break;
             }
           }
@@ -443,36 +439,142 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
         }
         if (!chosen) {
           const c = baseCandidates[0];
-          const tx = p.x + c.dx * s * 1.4;
-          const ty = p.y + c.dy * s * 1.4 + fontSize * 0.35;
+          const tx = p.x + c.dx * s * 1.5;
+          const ty = p.y + c.dy * s * 1.5 + fontSize * 0.35;
           chosen = { tx, ty, anchor: c.anchor, box: makeBox(tx, ty, c.anchor), leader: true };
         }
         placed.push(chosen.box);
-
-        if (chosen.leader) {
-          labelLayer.append(
-            svgEl("line", {
-              x1: p.x,
-              y1: p.y,
-              x2: chosen.anchor === "start" ? chosen.tx - 3 * s : chosen.anchor === "end" ? chosen.tx + 3 * s : chosen.tx,
-              y2: chosen.ty - fontSize * 0.3,
-              "stroke-width": Math.max(0.6, 1.1 * s),
-              class: item.cls === "is-interchange" ? "map-label-leader is-interchange" : "map-label-leader",
-            })
-          );
-        }
+        labelLayer.append(
+          svgEl("line", {
+            x1: p.x, y1: p.y,
+            x2: chosen.anchor === "start" ? chosen.tx - 3 * s : chosen.anchor === "end" ? chosen.tx + 3 * s : chosen.tx,
+            y2: chosen.ty - fontSize * 0.3,
+            "stroke-width": Math.max(0.6, 1.15 * s),
+            class: item.cls === "is-interchange" ? "map-label-leader is-interchange" : "map-label-leader",
+          })
+        );
         const label = svgEl("text", {
-          x: chosen.tx,
-          y: chosen.ty,
+          x: chosen.tx, y: chosen.ty,
           "text-anchor": chosen.anchor,
           "font-size": fontSize.toFixed(1),
-          "stroke-width": Math.max(1.2, 3.2 * s).toFixed(1),
+          "stroke-width": Math.max(1.4, 3.5 * s).toFixed(1),
           class: `map-label ${item.cls || ""}`.trim(),
         });
         label.textContent = item.text;
         labelLayer.append(label);
       }
     };
+
+    // Animated Metro Train Engine (glides along route, morphs color at interchanges).
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let trainNode = null;
+    let transferRing = null;
+
+    const startTrainAnimation = () => {
+      if (_activeTrainRaf) {
+        cancelAnimationFrame(_activeTrainRaf);
+        _activeTrainRaf = 0;
+      }
+      if (!animatedLegs.length) return;
+      trainLayer.replaceChildren();
+
+      const prepared = animatedLegs.map(item => {
+        const total = item.trailLeg.getTotalLength() || 1;
+        item.trailLeg.style.strokeDasharray = `${total}`;
+        item.trailLeg.style.strokeDashoffset = reduced.matches ? "0" : `${total}`;
+        return { ...item, total };
+      });
+
+      if (reduced.matches) {
+        if (livePill) livePill.textContent = `${prepared.length} leg${prepared.length > 1 ? "s" : ""}`;
+        return;
+      }
+
+      transferRing = svgEl("circle", { cx: 0, cy: 0, r: 10, class: "map-interchange-pulse is-transfer", opacity: 0 });
+      trainNode = svgEl("g", { class: "metro-train" });
+      trainNode.append(
+        svgEl("circle", { cx: 0, cy: 0, r: 11, class: "metro-train-halo" }),
+        svgEl("rect", { x: -11, y: -5.5, width: 22, height: 11, rx: 5, class: "metro-train-body" }),
+        svgEl("rect", { x: -6, y: -2.5, width: 5, height: 5, rx: 1.5, class: "metro-train-window" }),
+        svgEl("rect", { x: 1, y: -2.5, width: 5, height: 5, rx: 1.5, class: "metro-train-window" })
+      );
+      trainLayer.append(transferRing, trainNode);
+
+      // Build timeline: travel each leg, pause at interchange, linger at destination.
+      let legIdx = 0;
+      let phase = "ride"; // "ride" | "transfer" | "arrive"
+      let phaseStart = performance.now();
+
+      const legDuration = leg => Math.max(1500, Math.min(3600, leg.total * 11));
+
+      const step = now => {
+        if (!document.body.contains(svg)) {
+          _activeTrainRaf = 0;
+          return;
+        }
+        const current = prepared[legIdx];
+        const elapsed = now - phaseStart;
+
+        if (phase === "ride") {
+          const t = Math.min(1, elapsed / legDuration(current));
+          const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          const dist = eased * current.total;
+          const pt = current.trailLeg.getPointAtLength(dist);
+          const ahead = current.trailLeg.getPointAtLength(Math.min(current.total, dist + 2));
+          const behind = current.trailLeg.getPointAtLength(Math.max(0, dist - 2));
+          const angle = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI;
+          const ts = Math.max(0.42, Math.min(1.0, vb.w / WORLD_W));
+
+          current.trailLeg.style.strokeDashoffset = `${current.total * (1 - eased)}`;
+          trainNode.style.setProperty("--train-color", current.color);
+          trainNode.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${ts.toFixed(2)})`);
+          transferRing.setAttribute("opacity", "0");
+
+          if (livePill) {
+            livePill.textContent = `Leg ${legIdx + 1}/${prepared.length} · ${current.seg.line}`;
+            livePill.style.setProperty("--pill-color", current.color);
+          }
+
+          if (t >= 1) {
+            phaseStart = now;
+            phase = legIdx < prepared.length - 1 ? "transfer" : "arrive";
+          }
+        } else if (phase === "transfer") {
+          const endPt = current.trailLeg.getPointAtLength(current.total);
+          transferRing.setAttribute("cx", endPt.x.toFixed(1));
+          transferRing.setAttribute("cy", endPt.y.toFixed(1));
+          transferRing.setAttribute("opacity", "1");
+          if (livePill) {
+            livePill.textContent = `Change → ${prepared[legIdx + 1].seg.line}`;
+            livePill.style.setProperty("--pill-color", "#f59e0b");
+          }
+          if (elapsed > 1050) {
+            legIdx += 1;
+            phase = "ride";
+            phaseStart = now;
+          }
+        } else {
+          transferRing.setAttribute("opacity", "0");
+          if (livePill) {
+            livePill.textContent = "Arrived ✓";
+            livePill.style.setProperty("--pill-color", "#22c55e");
+          }
+          if (elapsed > 2200) {
+            // Restart loop cleanly.
+            prepared.forEach(item => { item.trailLeg.style.strokeDashoffset = `${item.total}`; });
+            legIdx = 0;
+            phase = "ride";
+            phaseStart = now;
+          }
+        }
+
+        _activeTrainRaf = requestAnimationFrame(step);
+      };
+
+      _activeTrainRaf = requestAnimationFrame(step);
+    };
+
+    if (replayBtn) replayBtn.addEventListener("click", startTrainAnimation);
 
     // Interactive viewBox zoom & pan.
     let vb = { x: 0, y: 0, w: WORLD_W, h: WORLD_H };
@@ -494,17 +596,12 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       const rx = Math.max(...pts.map(p => p.x));
       const ty = Math.min(...pts.map(p => p.y));
       const by = Math.max(...pts.map(p => p.y));
-      const pad = 115;
-      const boxW = Math.max(360, rx - lx + pad * 2);
-      const boxH = Math.max(240, by - ty + pad * 2);
+      const pad = 120;
+      const boxW = Math.max(380, rx - lx + pad * 2);
+      const boxH = Math.max(250, by - ty + pad * 2);
       const finalW = Math.max(boxW, (boxH * WORLD_W) / WORLD_H);
       const finalH = (finalW * WORLD_H) / WORLD_W;
-      vb = {
-        x: (lx + rx) / 2 - finalW / 2,
-        y: (ty + by) / 2 - finalH / 2,
-        w: finalW,
-        h: finalH,
-      };
+      vb = { x: (lx + rx) / 2 - finalW / 2, y: (ty + by) / 2 - finalH / 2, w: finalW, h: finalH };
       applyViewBox();
     };
 
@@ -519,19 +616,12 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
 
     zoomInBtn.addEventListener("click", () => zoomAt(0.75));
     zoomOutBtn.addEventListener("click", () => zoomAt(1.33));
-    zoomResetBtn.addEventListener("click", () => {
-      vb = { x: 0, y: 0, w: WORLD_W, h: WORLD_H };
-      applyViewBox();
-    });
+    zoomResetBtn.addEventListener("click", () => (hasRoute ? fitPoints(activeStationIds) : fitPoints([])));
 
-    svg.addEventListener(
-      "wheel",
-      event => {
-        event.preventDefault();
-        zoomAt(event.deltaY < 0 ? 0.85 : 1.18);
-      },
-      { passive: false }
-    );
+    svg.addEventListener("wheel", event => {
+      event.preventDefault();
+      zoomAt(event.deltaY < 0 ? 0.85 : 1.18);
+    }, { passive: false });
 
     let pan = null;
     svg.addEventListener("pointerdown", event => {
@@ -543,20 +633,15 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
     svg.addEventListener("pointermove", event => {
       if (!pan) return;
       const rect = svg.getBoundingClientRect();
-      const dx = ((event.clientX - pan.x) * vb.w) / (rect.width || 1);
-      const dy = ((event.clientY - pan.y) * vb.h) / (rect.height || 1);
-      vb.x = pan.vx - dx;
-      vb.y = pan.vy - dy;
+      vb.x = pan.vx - ((event.clientX - pan.x) * vb.w) / (rect.width || 1);
+      vb.y = pan.vy - ((event.clientY - pan.y) * vb.h) / (rect.height || 1);
       applyViewBox();
     });
-    const endPan = () => {
-      pan = null;
-      svg.classList.remove("is-panning");
-    };
+    const endPan = () => { pan = null; svg.classList.remove("is-panning"); };
     svg.addEventListener("pointerup", endPan);
     svg.addEventListener("pointercancel", endPan);
 
-    // Search jumps to & selects matching station.
+    // Station search jump & pulse.
     let searchMarker = null;
     const handleSearch = () => {
       const q = searchInput.value.trim().toLowerCase();
@@ -567,25 +652,17 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
       if (!match || !points.has(match.id)) return;
       const p = points.get(match.id);
       if (searchMarker) searchMarker.remove();
-      searchMarker = svgEl("circle", {
-        cx: p.x,
-        cy: p.y,
-        r: 15,
-        class: "map-interchange-pulse is-search",
-      });
+      searchMarker = svgEl("circle", { cx: p.x, cy: p.y, r: 15, class: "map-interchange-pulse is-search" });
       stationLayer.append(searchMarker);
       vb = { x: p.x - 190, y: p.y - 130, w: 380, h: (380 * WORLD_H) / WORLD_W };
       applyViewBox();
     };
     searchInput.addEventListener("change", handleSearch);
     searchInput.addEventListener("keydown", event => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        handleSearch();
-      }
+      if (event.key === "Enter") { event.preventDefault(); handleSearch(); }
     });
 
-    // GPS "Near me": finds top 3 closest GTFS parent stations and plots user dot.
+    // GPS "Near me" lookup.
     let userMarker = null;
     const projectLatLon = (lat, lon) => ({
       x: WORLD_W / 2 + (lon * Math.cos((lat0 * Math.PI) / 180) - (minX + maxX) / 2) * scale,
@@ -612,18 +689,15 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
             if (!res.ok) throw new Error(payload.detail || "Nearby lookup failed.");
             const list = payload.stations || [];
             if (!list.length) throw new Error("No nearby stations found.");
-            nearbyBar.replaceChildren(make("span", "Nearest stations:", "nearby-label"));
+            nearbyBar.replaceChildren(make("span", "Nearest:", "nearby-label"));
             list.forEach((st, idx) => {
               const chip = make(
                 "button",
-                `${st.stop_name} (${Number(st.distance_km).toFixed(1)} km)`,
+                `${shortLabel(st.stop_name)} (${Number(st.distance_km).toFixed(1)} km)`,
                 idx === 0 ? "nearby-chip is-primary" : "nearby-chip"
               );
               chip.type = "button";
-              chip.addEventListener("click", () => {
-                from.value = st.stop_id;
-                update();
-              });
+              chip.addEventListener("click", () => { from.value = st.stop_id; update(); });
               nearbyBar.append(chip);
             });
             from.value = list[0].stop_id;
@@ -633,24 +707,10 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
             userMarker = svgEl("g", { class: "map-user-marker" });
             userMarker.append(
               svgEl("circle", { cx: up.x, cy: up.y, r: 12, class: "map-interchange-pulse is-search" }),
-              svgEl("circle", { cx: up.x, cy: up.y, r: 5.5, fill: "#60a5fa", stroke: "#fff", "stroke-width": 2 })
+              svgEl("circle", { cx: up.x, cy: up.y, r: 5.5, fill: "#38bdf8", stroke: "#fff", "stroke-width": 2 })
             );
             labelLayer.append(userMarker);
-            const focusPts = [
-              { x: up.x, y: up.y },
-              ...list.map(st => points.get(st.stop_id)).filter(Boolean),
-            ];
-            const lx = Math.min(...focusPts.map(p => p.x));
-            const rx = Math.max(...focusPts.map(p => p.x));
-            const ty = Math.min(...focusPts.map(p => p.y));
-            const by = Math.max(...focusPts.map(p => p.y));
-            const pad = 95;
-            const boxW = Math.max(280, rx - lx + pad * 2);
-            const boxH = Math.max(200, by - ty + pad * 2);
-            const finalW = Math.max(boxW, (boxH * WORLD_W) / WORLD_H);
-            const finalH = (finalW * WORLD_H) / WORLD_W;
-            vb = { x: (lx + rx) / 2 - finalW / 2, y: (ty + by) / 2 - finalH / 2, w: finalW, h: finalH };
-            applyViewBox();
+            fitPoints([...list.map(st => st.stop_id)]);
           } catch (err) {
             nearbyBar.replaceChildren(make("span", err.message || "Could not find nearby stations.", "subtle"));
           } finally {
@@ -668,22 +728,16 @@ async function renderMetroMap(container, onJourney, activeJourney = null) {
     });
 
     controls.append(from, to, go);
-    container.append(
-      svg,
-      controls,
-      make(
-        "p",
-        "Scroll or use + / − to zoom, drag to pan, search a station, or click two stations to plan a journey.",
-        "subtle map-hint"
-      )
-    );
+    container.append(controls, make("p", "Scroll to zoom · Drag to pan · Click two stations to plan a route.", "map-hint"));
     update();
-    if (hasRoute) fitPoints(activeStationIds);
-    else applyViewBox();
+    if (hasRoute) {
+      fitPoints(activeStationIds);
+      startTrainAnimation();
+    } else {
+      applyViewBox();
+    }
   } catch (error) {
     console.error("Friday metro map:", error);
-    container.replaceChildren(
-      make("p", "The metro map could not be displayed. " + error.message)
-    );
+    container.replaceChildren(make("p", "The metro map could not be displayed. " + error.message));
   }
 }

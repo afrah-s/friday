@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from server import console
@@ -109,3 +110,77 @@ def test_voice_language_is_validated(monkeypatch):
     client = TestClient(console.app)
     assert client.post("/console-api/transcribe?language=kn", content=b"audio").json()["text"] == "kn"
     assert client.post("/console-api/transcribe?language=xx", content=b"audio").status_code == 422
+
+
+@pytest.mark.parametrize("text", ["MG Road", "Indiranagar", "Silk Board", "S.G. Palya"])
+def test_station_reply_accepts_short_station_names(text):
+    assert console._is_station_reply(text)
+
+
+@pytest.mark.parametrize("text", [
+    "I would like to visit Indiranagar",  # More than four words
+    "MG Road, Bengaluru", "Indiranagar।", "MG Road?", "MG Road!",
+    "how far is MG Road", "I need MG Road", "near Indiranagar",
+    "मैं MG Road से", "मुझे जाना है", "ನನಗೆ MG Road", "ನಾನು ಹೋಗಬೇಕು",
+])
+def test_station_reply_rejects_sentences_and_punctuation(text):
+    assert not console._is_station_reply(text)
+
+
+@pytest.mark.parametrize("language,script_word", [("hi", "लाइन"), ("kn", "ಲೈನ್")])
+def test_localized_written_route_uses_tool_results(monkeypatch, language, script_word):
+    events = [
+        {"tool_name": "plan_route", "result": {
+            "legs": [{"line": "Pink", "from_station_name": "S.G. Palya",
+                      "to_station_name": "Jayadeva Hospital", "stations_in_leg": 1},
+                     {"line": "Yellow", "from_station_name": "Jayadeva Hospital",
+                      "to_station_name": "Bommasandra", "stations_in_leg": 13}],
+            "interchanges": [{"stop_name": "Jayadeva Hospital"}], "stations_travelled": 14,
+        }},
+        {"tool_name": "get_fare", "result": {"fare_rs": 60}},
+    ]
+    trace = SimpleNamespace(to_dict=lambda: {"tool_calls": events})
+    monkeypatch.setattr(console, "run_local_agent", lambda question, **kwargs:
+                        SimpleNamespace(answer="English answer", trace=trace))
+    response = TestClient(console.app).post(
+        "/console-api/ask", json={"question": "SG Palya to Bommasandra", "language": language}
+    )
+    assert response.status_code == 200
+    answer = response.json()["answer"]
+    for expected in (script_word, "Pink", "Yellow", "S.G. Palya", "Jayadeva Hospital",
+                     "Bommasandra", "14", "₹60"):
+        assert expected in answer
+
+
+@pytest.mark.parametrize("language,script_text", [("hi", "स्टेशन"), ("kn", "ನಿಲ್ದಾಣ")])
+def test_localized_clarification_when_station_missing(monkeypatch, language, script_text):
+    trace = SimpleNamespace(to_dict=lambda: {"tool_calls": []})
+    monkeypatch.setattr(console, "run_local_agent", lambda question, **kwargs:
+                        SimpleNamespace(answer="I could not find a Namma Metro station matching 'Atlantis'. "
+                                        "Which station did you mean?", trace=trace))
+    response = TestClient(console.app).post(
+        "/console-api/ask", json={"question": "Atlantis to MG Road", "language": language}
+    )
+    assert response.status_code == 200
+    assert script_text in response.json()["answer"]
+    assert "Atlantis" in response.json()["answer"]
+
+
+def test_speech_fallback_header(monkeypatch):
+    monkeypatch.setattr(console, "_synthesize", lambda text, language, fallback: (b"RIFF-fb", True))
+    response = TestClient(console.app).post(
+        "/console-api/speech", json={"text": "नमस्ते", "language": "hi", "fallback_text": "Hello"}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+    assert response.headers["X-Friday-Voice-Fallback"] == "1"
+    assert response.content == b"RIFF-fb"
+
+
+def test_english_speech_accepts_plain_bytes(monkeypatch):
+    monkeypatch.setattr(console, "_synthesize", lambda text: b"RIFF-en")
+    response = TestClient(console.app).post("/console-api/speech", json={"text": "Hello", "language": "en"})
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+    assert "X-Friday-Voice-Fallback" not in response.headers
+    assert response.content == b"RIFF-en"
