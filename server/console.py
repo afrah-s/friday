@@ -237,6 +237,45 @@ def _resolve_area_query(query: str) -> tuple[Any, list[Any]] | None:
     return nearest_to_area(query, limit=3)
 
 
+_FAST_PATTERNS: tuple[tuple[re.Pattern[str], bool], ...] = (
+    # (pattern, is_reversed) — reversed means group(1)=destination, group(2)=origin
+    (re.compile(r"\b(?:reach|get to|go to|travel to)\s+(.+?)\s+\bfrom\s+(.+?)(?:[?.!,]*$)", re.I), True),
+    (re.compile(r"\bfrom\s+(.+?)\s+\bto\s+(.+?)(?:[?.!,]*$|\s+(?:by metro|please|where|how))", re.I), False),
+    (re.compile(r"\bi(?:'m| am)\s+(?:in|at|near)\s+([^,?.!]+?)\s*[,;]\s*(?:take me|i want to go|want to go|need to go|go|going|head|heading)?\s*(?:to\s+)?(.+?)(?:[?.!,]*$)", re.I), False),
+    (re.compile(r"^([^,?.!]{2,45}?)\s+\bto\s+([^,?.!]{2,45}?)(?:[?.!,]*$)", re.I), False),
+)
+
+
+def _clean_place(text: str) -> str:
+    cleaned = re.sub(r"^(?:the|metro|station)\s+", "", text.strip(), flags=re.I)
+    cleaned = re.sub(r"\s+(?:metro|station|stop)$", "", cleaned, flags=re.I)
+    return cleaned.strip(" ,.?!;:")
+
+
+def _fast_parse_route(text: str) -> ExtractedQuery | None:
+    """Zero-LLM fast path for clean English route queries.
+
+    Only returns a match when BOTH endpoints resolve via GTFS stations or
+    the offline Bengaluru areas CSV; otherwise falls through to Ollama.
+    """
+    cleaned = text.strip()
+    if not cleaned or len(cleaned) > 160:
+        return None
+    for pattern, is_reversed in _FAST_PATTERNS:
+        m = pattern.search(cleaned)
+        if not m:
+            continue
+        g1, g2 = _clean_place(m.group(1)), _clean_place(m.group(2))
+        origin, dest = (g2, g1) if is_reversed else (g1, g2)
+        if not origin or not dest or origin.lower() == dest.lower():
+            continue
+        ok_origin = bool(station_lookup(origin)) or _resolve_area_query(origin) is not None
+        ok_dest = bool(station_lookup(dest)) or _resolve_area_query(dest) is not None
+        if ok_origin and ok_dest:
+            return ExtractedQuery(intent="route", origin=origin, destination=dest)
+    return None
+
+
 @app.post("/console-api/ask")
 def ask(payload: Question):
     question = payload.question.strip()
@@ -252,8 +291,14 @@ def ask(payload: Question):
             fields[payload.pending.missing] = current
             extracted = ExtractedQuery(intent="route", **fields)
             return extracted, "conversation-context"
-        extracted, model = (extract_with_ollama(current) if payload.language == "en" else
-                            extract_with_ollama(current, language=payload.language))
+        if payload.language == "en":
+            fast = _fast_parse_route(current)
+            if fast is not None:
+                extracted, model = fast, "fast-parser"
+            else:
+                extracted, model = extract_with_ollama(current)
+        else:
+            extracted, model = extract_with_ollama(current, language=payload.language)
         if extracted and (extracted.origin or extracted.destination):
             origin = extracted.origin
             destination = extracted.destination
@@ -283,7 +328,11 @@ def ask(payload: Question):
     try:
         result = run_local_agent(question, extract_fn=extract)
     except (RuntimeError, OSError, TimeoutError) as exc:
-        raise HTTPException(503, "Local Ollama is unavailable. Check that Ollama and qwen3:1.7b are running.") from exc
+        raise HTTPException(
+            503,
+            "Try a route like 'SG Palya to Whitefield' or 'I am in Koramangala, go to Electronic City'. "
+            "Local Ollama AI is not connected right now.",
+        ) from exc
     trace = result.trace.to_dict()
     events = trace.get("tool_calls", [])
     pending = None
@@ -396,41 +445,102 @@ class SpeechRequest(BaseModel):
     fallback_text: str | None = Field(default=None, max_length=2500)
 
 
+_tts_worker: subprocess.Popen[str] | None = None
+_tts_lock = threading.Lock()
+_tts_cache: dict[tuple[str, str, str], tuple[bytes, bool]] = {}
+
+_TTS_WORKER_SCRIPT = (
+    "[Console]::InputEncoding = [System.Text.UTF8Encoding]::new(); "
+    "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); "
+    "Add-Type -AssemblyName System.Runtime.WindowsRuntime; "
+    "[Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media.SpeechSynthesis, ContentType=WindowsRuntime] | Out-Null; "
+    "$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]; "
+    "$voices = [Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices; "
+    "$synth = New-Object Windows.Media.SpeechSynthesis.SpeechSynthesizer; "
+    "while ($null -ne ($line = [Console]::In.ReadLine())) { "
+    "  try { "
+    "    $req = $line | ConvertFrom-Json; "
+    "    $usedFallback = $false; "
+    "    $voice = $voices | Where-Object { $_.Language -eq $req.culture -and $_.DisplayName -like ('*' + $req.voice + '*') } | Select-Object -First 1; "
+    "    if (-not $voice) { $voice = $voices | Where-Object { $_.Language -eq $req.culture } | Select-Object -First 1 }; "
+    "    if (-not $voice -and $req.culture -ne 'en-IN') { "
+    "      $usedFallback = $true; "
+    "      $voice = $voices | Where-Object { $_.Language -eq 'en-IN' -and $_.DisplayName -like ('*' + $req.voice + '*') } | Select-Object -First 1; "
+    "      if (-not $voice) { $voice = $voices | Where-Object { $_.Language -eq 'en-IN' } | Select-Object -First 1 } "
+    "    }; "
+    "    if ($voice) { $synth.Voice = $voice }; "
+    "    $msg = if ($usedFallback -and $req.fallback) { $req.fallback } else { $req.text }; "
+    "    $op = $synth.SynthesizeTextToStreamAsync($msg); "
+    "    $stream = $asTask.MakeGenericMethod([Windows.Media.SpeechSynthesis.SpeechSynthesisStream]).Invoke($null, @($op)).GetAwaiter().GetResult(); "
+    "    $netStream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream); "
+    "    $fs = [System.IO.File]::Create($req.out); "
+    "    try { $netStream.CopyTo($fs) } finally { $fs.Dispose(); $netStream.Dispose(); $stream.Dispose() }; "
+    "    [Console]::Out.WriteLine((@{ ok = $true; fallback = $usedFallback } | ConvertTo-Json -Compress)); "
+    "    [Console]::Out.Flush(); "
+    "  } catch { "
+    "    [Console]::Out.WriteLine((@{ ok = $false; error = $_.Exception.Message } | ConvertTo-Json -Compress)); "
+    "    [Console]::Out.Flush(); "
+    "  } "
+    "}"
+)
+
+
 def _synthesize(text: str, language: str = "en", fallback_text: str | None = None) -> tuple[bytes, bool]:
-    # Windows SAPI writes PCM audio to a file so the browser can analyse playback.
+    # Warm persistent WinRT SpeechSynthesizer worker (en-IN Heera/Ravi) + small cache.
     if os.name != "nt":
-        raise RuntimeError("Local speech synthesis requires Windows System.Speech.")
-    culture = {"hi": "hi-IN", "kn": "kn-IN"}.get(language, "")
-    script = (
-        "[Console]::InputEncoding = [System.Text.UTF8Encoding]::new(); "
-        "Add-Type -AssemblyName System.Speech; "
-        "$s = [System.Speech.Synthesis.SpeechSynthesizer]::new(); "
-        "try { "
-        "$usedFallback = $false; "
-        "if ($env:FRIDAY_CULTURE) { "
-        "$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq $env:FRIDAY_CULTURE } | Select-Object -First 1; "
-        "if ($v) { $s.SelectVoice($v.VoiceInfo.Name) } else { $usedFallback = $true } }; "
-        "$s.SetOutputToWaveFile($env:FRIDAY_WAV_PATH); "
-        "$msg = if ($usedFallback -and $env:FRIDAY_FALLBACK_TEXT) { $env:FRIDAY_FALLBACK_TEXT } else { [Console]::In.ReadToEnd() }; "
-        "$s.Speak($msg); "
-        "if ($usedFallback) { Write-Output 'FALLBACK' } "
-        "} finally { $s.Dispose() }"
-    )
-    with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / "speech.wav"
-        env = {
-            **os.environ,
-            "FRIDAY_WAV_PATH": str(path),
-            "FRIDAY_CULTURE": culture,
-            "FRIDAY_FALLBACK_TEXT": prepare_for_speech(fallback_text) if fallback_text else "",
-        }
-        proc = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-            input=prepare_for_speech(text).encode("utf-8"), capture_output=True,
-            env=env, timeout=45, check=True,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-        return path.read_bytes(), b"FALLBACK" in (proc.stdout or b"")
+        raise RuntimeError("Local speech synthesis requires Windows SpeechSynthesis.")
+    global _tts_worker
+    culture = {"hi": "hi-IN", "kn": "kn-IN"}.get(language, "en-IN")
+    preferred_name = os.getenv("FRIDAY_TTS_VOICE", "Heera").strip() or "Heera"
+    spoken = prepare_for_speech(text)
+    fallback = prepare_for_speech(fallback_text) if fallback_text else ""
+    cache_key = (spoken, culture, preferred_name)
+    if cache_key in _tts_cache:
+        return _tts_cache[cache_key]
+
+    with _tts_lock:
+        if cache_key in _tts_cache:
+            return _tts_cache[cache_key]
+        if _tts_worker is None or _tts_worker.poll() is not None:
+            _tts_worker = subprocess.Popen(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", _TTS_WORKER_SCRIPT],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, encoding="utf-8",
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        worker = _tts_worker
+        with tempfile.TemporaryDirectory() as directory:
+            out_path = Path(directory) / "speech.wav"
+            payload = json.dumps({
+                "text": spoken,
+                "fallback": fallback,
+                "culture": culture,
+                "voice": preferred_name,
+                "out": str(out_path),
+            }, ensure_ascii=False)
+            try:
+                assert worker.stdin is not None and worker.stdout is not None
+                worker.stdin.write(payload + "\n")
+                worker.stdin.flush()
+                line = worker.stdout.readline()
+                if not line:
+                    raise RuntimeError("Speech synthesis worker exited.")
+                reply = json.loads(line)
+                if not reply.get("ok"):
+                    raise RuntimeError(reply.get("error") or "Speech synthesis failed.")
+                result = (out_path.read_bytes(), bool(reply.get("fallback")))
+            except Exception:
+                try:
+                    worker.kill()
+                    worker.wait(timeout=3)
+                except Exception:
+                    pass
+                _tts_worker = None
+                raise
+        if len(_tts_cache) >= 32:
+            _tts_cache.pop(next(iter(_tts_cache)))
+        _tts_cache[cache_key] = result
+        return result
 
 
 @app.post("/console-api/speech")

@@ -17,8 +17,14 @@ def prepare_for_speech(text: str) -> str:
     spoken = _DISCLAIMER_RE.sub(" ", text)
     spoken = _RUPEE_RE.sub(r"\1 rupees", spoken)
     spoken = spoken.replace("→", " to ")
-    spoken = spoken.replace("\n", " ")
-    return _SPACES_RE.sub(" ", spoken).strip()
+    spoken = spoken.replace("\n", ". ")
+    spoken = re.sub(r"\bBase fare:\s*", ". Base fare ", spoken, flags=re.IGNORECASE)
+    spoken = re.sub(r"\bNCMC\b", "N C M C", spoken)
+    spoken = spoken.replace("(", ", ").replace(")", ", ")
+    spoken = re.sub(r"\s*,\s*,+", ", ", spoken)
+    spoken = re.sub(r"\.+\s*\.+", ". ", spoken)
+    spoken = re.sub(r"\bS\.G\.\s*", "S G ", spoken)
+    return _SPACES_RE.sub(" ", spoken).strip(" .")
 
 
 def list_voices() -> list[tuple[str, str]]:

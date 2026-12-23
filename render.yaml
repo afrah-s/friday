@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: friday-metro
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python scripts/download_gtfs.py
+    startCommand: uvicorn server.console:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /console-api/health

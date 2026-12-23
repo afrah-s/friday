@@ -3,105 +3,156 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1020">
+  <meta name="theme-color" content="#0b0f14">
   <title>Friday · Bengaluru Metro</title>
-  <link rel="stylesheet" href="console.css?v=10">
+  <link rel="stylesheet" href="console.css?v=37">
 </head>
 <body>
-  <div class="sky-backdrop" aria-hidden="true">
-    <div class="sky-glow sky-glow-a"></div>
-    <div class="sky-glow sky-glow-b"></div>
-    <div class="sky-grid"></div>
-  </div>
+  <!-- Full-bleed live Metro Map fills 100% of the viewport -->
+  <main class="map-viewport" aria-label="Interactive Bengaluru Metro Map">
+    <div id="map-stage" class="map-stage"></div>
+  </main>
 
-  <header class="app-header">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <span class="dot-purple"></span>
-        <span class="dot-green"></span>
-        <span class="dot-yellow"></span>
-        <span class="dot-pink"></span>
-      </div>
-      <div class="brand-text">
-        <span class="wordmark">FRIDAY</span>
-        <span class="tagline">Namma Metro Assistant</span>
-      </div>
-      <span class="status-pill" id="connection"><i></i><span>CONNECTING</span></span>
+  <!-- Top-left floating brand pill -->
+  <header class="float-brand">
+    <div class="brand-mark" aria-hidden="true">
+      <span class="dot-purple"></span>
+      <span class="dot-green"></span>
+      <span class="dot-yellow"></span>
+      <span class="dot-pink"></span>
     </div>
-
-    <div class="header-actions">
-      <button class="pill-btn sky-btn" id="theme-toggle" type="button" title="Switch sky theme (Auto follows local time)">
-        <span id="theme-icon" aria-hidden="true">🌙</span>
-        <span id="theme-label">AUTO</span>
-      </button>
-      <div class="lang-pills" id="lang-pills" role="group" aria-label="Language">
-        <button type="button" data-lang="en" aria-pressed="true">EN</button>
-        <button type="button" data-lang="hi" aria-pressed="false">HI</button>
-        <button type="button" data-lang="kn" aria-pressed="false">KN</button>
-      </div>
-      <button class="icon-btn" id="sound" type="button" aria-label="Enable spoken answers" aria-pressed="false" title="Toggle spoken answers">
-        <svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/></svg>
-      </button>
-      <button class="icon-btn" id="profile" type="button" aria-label="Session info" title="Session info">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg>
-      </button>
+    <div class="brand-text">
+      <span class="wordmark">Bengaluru Metro</span>
+      <span class="tagline"><i class="status-dot" id="status-dot"></i><span id="status-text">CONNECTING</span></span>
     </div>
   </header>
 
-  <main class="cockpit">
-    <!-- Left: Always-live interactive Bengaluru Metro Map -->
-    <section class="map-card" aria-label="Interactive Bengaluru Metro Map">
-      <div id="map-stage" class="map-stage"></div>
-    </section>
+  <!-- Top-right floating circular controls -->
+  <div class="float-top-actions">
+    <button class="circle-btn" id="theme-toggle" type="button" title="Cycle sky theme (Auto follows time of day)" aria-label="Cycle sky theme">
+      <span id="theme-icon" aria-hidden="true">🌙</span>
+    </button>
+    <div class="lang-float" id="lang-pills" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="hi" aria-pressed="false">HI</button>
+      <button type="button" data-lang="kn" aria-pressed="false">KN</button>
+    </div>
+    <button class="circle-btn" id="sound" type="button" aria-label="Toggle spoken answers" aria-pressed="false" title="Toggle spoken answers">
+      <svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/></svg>
+    </button>
+    <button class="circle-btn" id="open-settings" type="button" data-panel="settings" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+    </button>
+    <button class="circle-btn" id="profile" type="button" aria-label="Session info" title="Session info">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg>
+    </button>
+  </div>
 
-    <!-- Right: Floating Friday Assistant & Route Card -->
-    <aside class="assistant-card" aria-label="Friday assistant">
-      <!-- Unique flowing multi-ribbon voice visualizer -->
-      <div class="voice-hero" id="voice-hero" data-state="ready">
-        <canvas id="voice-canvas" width="520" height="120" aria-hidden="true"></canvas>
-        <div class="voice-meta">
-          <span class="voice-badge" id="voice-status">READY</span>
-          <span class="voice-sub" id="voice-sub">Local · Offline AI</span>
+  <!-- Left floating glass Route & Assistant Card -->
+  <aside class="float-panel" aria-label="Route planner and assistant">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="map-search" type="search" placeholder="Search station…" list="friday-station-list" autocomplete="off" aria-label="Search metro station">
+      <datalist id="friday-station-list"></datalist>
+    </div>
+
+    <div class="from-to-group">
+      <label class="ft-row">
+        <span class="ft-label">From</span>
+        <select id="from-select" aria-label="Origin station"></select>
+      </label>
+      <div class="ft-divider"></div>
+      <label class="ft-row">
+        <span class="ft-label">To</span>
+        <select id="to-select" aria-label="Destination station"></select>
+      </label>
+    </div>
+
+    <div class="summary-strip" id="summary-strip">
+      <div class="summary-main" id="summary-text">Select stations or ask Friday</div>
+      <button class="go-chip" id="plan-btn" type="button" disabled>Route</button>
+    </div>
+
+    <!-- Nearby alternatives bar (appears for GPS / area queries) -->
+    <div class="nearby-strip" id="nearby-strip" hidden></div>
+
+    <!-- Panel tabs: Steps | Chat -->
+    <div class="panel-tabs" role="tablist" aria-label="Panel views">
+      <button type="button" role="tab" data-tab="steps" aria-selected="true">Steps</button>
+      <button type="button" role="tab" data-tab="chat" aria-selected="false">Chat</button>
+      <button type="button" class="save-chip" id="save-fav" hidden aria-label="Save journey">♡ Save</button>
+    </div>
+
+    <div class="panel-body" id="panel-body">
+      <!-- Steps view -->
+      <div id="view-steps" class="tab-view">
+        <p class="empty-hint">Ask Friday below or pick two stations to watch the live route unfold across Bengaluru.</p>
+      </div>
+      <!-- Chat view -->
+      <div id="view-chat" class="tab-view" hidden>
+        <div class="transcript" id="transcript" role="log" aria-live="polite">
+          <div class="msg msg-friday">
+            <span class="msg-role">FRIDAY</span>
+            <p>Ready. Ask for any route, area near you, or speak in English, Hindi, or Kannada.</p>
+          </div>
         </div>
       </div>
+    </div>
+  </aside>
 
-      <!-- Conversation transcript -->
-      <div class="transcript" id="transcript" role="log" aria-live="polite">
-        <div class="msg msg-friday">
-          <span class="msg-role">FRIDAY</span>
-          <p>Ready when you are. Ask for a route, an area near you, or tap two stations on the map.</p>
+  <!-- Bottom-right floating map controls -->
+  <div class="float-map-controls" aria-label="Map zoom and location">
+    <div class="zoom-stack">
+      <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" id="zoom-fit" aria-label="Fit route or network" title="Fit map">◎</button>
+      <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+    </div>
+    <button type="button" class="near-fab" id="near-me" aria-label="Find nearest metro stations" title="Near me (GPS)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
+    </button>
+  </div>
+
+  <!-- Bottom-center floating AI Voice & Route Progress Pill -->
+  <div class="float-dock" id="float-dock" data-mode="voice">
+    <!-- Voice / Prompt mode -->
+    <form class="dock-voice" id="ask-form">
+      <button type="button" class="mic-orb-btn" id="mic" aria-label="Start recording" title="Tap to speak">
+        <canvas id="voice-canvas" width="320" height="84" aria-hidden="true"></canvas>
+        <span class="voice-orb" id="voice-orb" aria-hidden="true"></span>
+      </button>
+      <div class="dock-input-wrap">
+        <span class="dock-state" id="voice-status">AI VOICE</span>
+        <input id="question" maxlength="300" placeholder="Ask Friday a route…" autocomplete="off" required>
+      </div>
+      <button type="button" class="prog-toggle dock-back-route" id="voice-to-route" hidden title="Back to route progress">Route</button>
+      <button class="dock-send" id="send" type="submit" aria-label="Send question">
+        <svg viewBox="0 0 24 24"><path d="m3 4 19 8L3 20l4-8z" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </form>
+
+    <!-- Live Route Progress mode (visible while train animates) -->
+    <div class="dock-progress" id="dock-progress" hidden>
+      <div class="prog-top">
+        <span id="prog-label">Preparing route…</span>
+        <button type="button" class="prog-toggle" id="dock-to-voice" title="Ask Friday">Ask AI</button>
+      </div>
+      <div class="prog-track">
+        <div class="prog-fill" id="prog-fill"></div>
+        <span class="prog-dot" id="prog-dot"></span>
+      </div>
+      <div class="prog-foot">
+        <span id="prog-status">Live route</span>
+        <div class="prog-actions">
+          <button type="button" class="prog-replay" id="pause-anim-btn">⏸ Pause</button>
+          <button type="button" class="prog-replay" id="replay-btn">↻ Replay</button>
         </div>
       </div>
+    </div>
+  </div>
 
-      <!-- Journey / Activity detail card -->
-      <section class="results" id="results" hidden aria-label="Journey details">
-        <div class="result-tabs" role="tablist" aria-label="Result views">
-          <button type="button" role="tab" data-tab="journey" aria-selected="true">Journey</button>
-          <button type="button" role="tab" data-tab="activity" aria-selected="false">Activity</button>
-        </div>
-        <div id="result-body" role="tabpanel"></div>
-      </section>
+  <div class="map-attrib" aria-label="Map attribution">© OpenStreetMap contributors · Route data: Vonter/bmrcl-gtfs (ODbL)</div>
 
-      <!-- Docked composer -->
-      <form class="composer" id="ask-form">
-        <label class="sr-only" for="question">Ask Friday</label>
-        <input id="question" maxlength="300" placeholder="Where are you heading?" autocomplete="off" required>
-        <button class="mic-btn" id="mic" type="button" aria-label="Start recording" title="Speak your question">
-          <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"/></svg>
-        </button>
-        <button class="send-btn" id="send" type="submit" aria-label="Send question">
-          <svg viewBox="0 0 24 24"><path d="m3 4 19 8L3 20l4-8z" fill="currentColor" stroke="none"/></svg>
-        </button>
-      </form>
-
-      <nav class="quick-nav" aria-label="Console utilities">
-        <button type="button" data-panel="metrics">Metrics</button>
-        <button type="button" data-panel="workflows">Trace</button>
-        <button type="button" data-panel="settings">Settings</button>
-      </nav>
-    </aside>
-  </main>
-
+  <!-- Utility modal (Settings / Session) -->
   <dialog id="panel">
     <div class="dialog-heading">
       <h2 id="panel-title"></h2>
@@ -110,7 +161,7 @@
     <div id="panel-content"></div>
   </dialog>
 
-  <script src="metro-map.js?v=10"></script>
-  <script src="console.js?v=10"></script>
+  <script src="metro-map.js?v=37"></script>
+  <script src="console.js?v=38"></script>
 </body>
 </html>
