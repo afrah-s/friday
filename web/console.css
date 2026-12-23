@@ -883,77 +883,65 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); 
   .lang-float { display: none; }
 }
 
-/* ── Fast 4-Line Fanning Intro + Starter Chips + Help Popover ── */
+/* ── Full-screen Intro Video + Starter Chips + Help Popover ── */
 .intro-overlay {
   position: fixed;
   inset: 0;
   z-index: 60;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at center, rgba(17, 19, 26, 0.52), rgba(17, 19, 26, 0.18));
-  pointer-events: auto;
-  transition: opacity 0.35s ease, visibility 0.35s ease;
+  background: #07090e;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.6s ease, visibility 0.6s ease;
 }
 .intro-overlay.is-hidden {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
-.intro-svg {
+.intro-video {
   position: absolute;
-  width: min(76vw, 640px);
-  height: auto;
-  overflow: visible;
-  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.line-path {
-  stroke-width: 4.2;
-  stroke-linecap: round;
-  stroke-dasharray: 420;
-  stroke-dashoffset: 420;
-  animation: draw-line 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.line-path.purple { stroke: var(--purple); animation-delay: 0.05s; }
-.line-path.green  { stroke: var(--green);  animation-delay: 0.12s; }
-.line-path.yellow { stroke: var(--yellow); animation-delay: 0.19s; }
-.line-path.pink   { stroke: var(--pink);   animation-delay: 0.26s; }
-.line-dot {
-  transform-origin: 300px 160px;
-  animation: pulse-dot 0.45s ease-out forwards;
-}
-.line-dot.purple { fill: var(--purple); }
-.line-dot.green  { fill: var(--green); }
-.line-dot.yellow { fill: var(--yellow); }
-.line-dot.pink   { fill: var(--pink); }
-@keyframes draw-line { to { stroke-dashoffset: 0; } }
-@keyframes pulse-dot {
-  0%   { transform: scale(0.4); opacity: 0.9; }
-  70%  { transform: scale(1.25); opacity: 1; }
-  100% { transform: scale(0); opacity: 0; }
-}
-.intro-badge {
+.intro-controls {
   position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px 10px 18px;
+  gap: 10px;
+  margin-bottom: 34px;
+  padding: 8px 10px;
   border-radius: 999px;
-  background: var(--glass-strong);
-  border: 1px solid var(--border-strong);
+  background: rgba(12, 15, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: var(--text);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
 }
-.intro-title { font-weight: 700; font-size: 0.95rem; letter-spacing: 0.01em; }
+.intro-pill-btn {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 8px 15px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.intro-pill-btn:hover { background: rgba(255, 255, 255, 0.18); }
 .intro-cta {
   border: 0;
   border-radius: 999px;
-  padding: 7px 14px;
-  background: var(--text);
-  color: var(--map-bg);
+  padding: 8px 16px;
+  background: #f8fafc;
+  color: #0b0e14;
   font-weight: 700;
-  font-size: 0.82rem;
+  font-size: 13px;
   cursor: pointer;
 }
 .intro-cta:hover { transform: scale(1.03); }

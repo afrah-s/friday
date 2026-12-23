@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0f14">
   <title>Friday · Bengaluru Metro</title>
-  <link rel="stylesheet" href="console.css?v=41">
+  <link rel="stylesheet" href="console.css?v=43">
 </head>
 <body>
   <!-- Full-bleed live Metro Map fills 100% of the viewport -->
@@ -170,21 +170,12 @@
     </div>
   </div>
 
-  <!-- Fast 4-line fanning SVG intro overlay (auto-dissolves in ~1.8s or on click) -->
-  <div id="intro-overlay" class="intro-overlay" aria-hidden="true">
-    <svg class="intro-svg" viewBox="0 0 600 320" fill="none">
-      <path class="line-path purple" d="M300 160 C220 160, 140 120, 40 90" />
-      <path class="line-path green"  d="M300 160 C250 100, 190 60, 120 20" />
-      <path class="line-path yellow" d="M300 160 C380 180, 460 220, 560 260" />
-      <path class="line-path pink"   d="M300 160 C340 110, 410 70, 520 50" />
-      <circle class="line-dot purple" cx="300" cy="160" r="6" />
-      <circle class="line-dot green"  cx="300" cy="160" r="6" />
-      <circle class="line-dot yellow" cx="300" cy="160" r="6" />
-      <circle class="line-dot pink"   cx="300" cy="160" r="6" />
-    </svg>
-    <div class="intro-badge">
-      <span class="intro-title">Bengaluru Metro</span>
-      <button type="button" id="intro-start" class="intro-cta">Start exploring →</button>
+  <!-- Full-screen intro video with sound toggle, Skip, and auto-enter on end -->
+  <div id="intro-overlay" class="intro-overlay" aria-label="Friday intro video">
+    <video id="intro-video" class="intro-video" src="intro.mp4" playsinline autoplay muted preload="auto"></video>
+    <div class="intro-controls">
+      <button type="button" id="intro-sound" class="intro-pill-btn">🔊 Play with sound</button>
+      <button type="button" id="intro-start" class="intro-cta">Skip →</button>
     </div>
   </div>
 
@@ -199,7 +190,7 @@
     <div id="panel-content"></div>
   </dialog>
 
-  <script src="metro-map.js?v=41"></script>
-  <script src="console.js?v=41"></script>
+  <script src="metro-map.js?v=43"></script>
+  <script src="console.js?v=43"></script>
 </body>
 </html>

@@ -560,40 +560,52 @@ $("open-settings").addEventListener("click", () => openPanel("settings"));
 $("profile").addEventListener("click", () => openPanel("profile"));
 $("close-panel").addEventListener("click", () => panel.close());
 
-/* ── Fast 4-Line Intro + Starter Chips + Help Popover ───── */
-const INTRO_KEY = "bm_intro_seen";
+/* ── Full-screen Intro Video (with sound) + Starter Chips + Help Popover ── */
 const introOverlay = $("intro-overlay");
-let introTimer = null;
+const introVideo = $("intro-video");
+const introSoundBtn = $("intro-sound");
 
 function hideIntro() {
-  if (introTimer) { clearTimeout(introTimer); introTimer = null; }
+  if (introVideo) {
+    introVideo.pause();
+    introVideo.muted = true;
+  }
   introOverlay?.classList.add("is-hidden");
-  try { localStorage.setItem(INTRO_KEY, "1"); } catch {}
 }
-function showIntro() {
-  if (!introOverlay) return;
-  // Restart SVG draw animations cleanly when replayed via top-right ? button.
-  const svg = introOverlay.querySelector(".intro-svg");
-  if (svg) {
-    const clone = svg.cloneNode(true);
-    svg.replaceWith(clone);
-  }
+
+function showIntro(withSound = true) {
+  if (!introOverlay || !introVideo) return;
   introOverlay.classList.remove("is-hidden");
-  if (introTimer) clearTimeout(introTimer);
-  introTimer = setTimeout(hideIntro, 2200);
+  introVideo.currentTime = 0;
+  introVideo.muted = !withSound;
+  if (introSoundBtn) {
+    introSoundBtn.textContent = withSound ? "🔊 Sound on" : "🔊 Play with sound";
+  }
+  introVideo.play().catch(() => {
+    introVideo.muted = true;
+    if (introSoundBtn) introSoundBtn.textContent = "🔊 Play with sound";
+    introVideo.play().catch(() => {});
+  });
 }
 
-try {
-  if (localStorage.getItem(INTRO_KEY) === "1") {
-    introOverlay?.classList.add("is-hidden");
-  } else {
-    introTimer = setTimeout(hideIntro, 1800);
-  }
-} catch {}
+if (introVideo) {
+  introVideo.addEventListener("ended", hideIntro);
+  introVideo.addEventListener("error", hideIntro);
+  // Start muted immediately on load so browsers allow smooth autoplay.
+  introVideo.muted = true;
+  introVideo.play().catch(() => {});
+}
 
-$("intro-start")?.addEventListener("click", hideIntro);
-introOverlay?.addEventListener("click", hideIntro);
-$("open-intro")?.addEventListener("click", showIntro);
+introSoundBtn?.addEventListener("click", e => {
+  e.stopPropagation();
+  if (!introVideo) return;
+  introVideo.muted = false;
+  introVideo.currentTime = 0;
+  introSoundBtn.textContent = "🔊 Sound on";
+  introVideo.play().catch(() => {});
+});
+$("intro-start")?.addEventListener("click", e => { e.stopPropagation(); hideIntro(); });
+$("open-intro")?.addEventListener("click", () => showIntro(true));
 
 // One-tap starter chips wired directly to ask() & GPS Near me button.
 document.querySelectorAll(".starter-chips .chip").forEach(chip => {
