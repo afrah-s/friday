@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -27,6 +28,12 @@ from voice.tts import prepare_for_speech
 from server.metro_map import map_data
 
 app = FastAPI(title="Friday Local Console")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^(https://.*\.pages\.dev|http://(127\.0\.0\.1|localhost)(:\d+)?)$",
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 WEB = Path(__file__).resolve().parents[1] / "web"
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 ROOT = Path(__file__).resolve().parents[1]
@@ -155,7 +162,7 @@ def _localize_non_route_answer(language: str, answer_text: str) -> str:
 
 @app.get("/")
 def home():
-    return RedirectResponse("/console.html")
+    return RedirectResponse("/index.html")
 
 
 @app.get("/console-api/health")

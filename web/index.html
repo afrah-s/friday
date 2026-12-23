@@ -1,142 +1,167 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-sky="night">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Friday — Namma Metro Assistant</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <meta name="theme-color" content="#0b0f14">
+  <title>Friday · Bengaluru Metro</title>
+  <link rel="stylesheet" href="console.css?v=37">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <span class="dot dot-purple"></span>
-        <span class="dot dot-green"></span>
-        <span class="dot dot-yellow"></span>
-        <span class="dot dot-pink"></span>
-      </div>
-      <div>
-        <h1>Friday</h1>
-        <p class="subtitle">Bengaluru Namma Metro · Offline Route &amp; Fare Explorer</p>
-      </div>
+  <!-- Full-bleed live Metro Map fills 100% of the viewport -->
+  <main class="map-viewport" aria-label="Interactive Bengaluru Metro Map">
+    <div id="map-stage" class="map-stage"></div>
+  </main>
+
+  <!-- Top-left floating brand pill -->
+  <header class="float-brand">
+    <div class="brand-mark" aria-hidden="true">
+      <span class="dot-purple"></span>
+      <span class="dot-green"></span>
+      <span class="dot-yellow"></span>
+      <span class="dot-pink"></span>
     </div>
-    <div class="header-status">
-      <div class="status-pill" id="server-indicator" aria-live="polite">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span id="server-label">Checking server...</span>
-      </div>
-      <div class="mode-pill" id="mode-indicator" aria-live="polite" hidden>
-        <span id="mode-label"></span>
-      </div>
+    <div class="brand-text">
+      <span class="wordmark">Bengaluru Metro</span>
+      <span class="tagline"><i class="status-dot" id="status-dot"></i><span id="status-text">CONNECTING</span></span>
     </div>
   </header>
 
-  <main class="workspace">
-    <section class="panel flow-panel" aria-labelledby="flow-heading">
-      <div class="panel-header">
-        <div class="panel-title-group">
-          <h2 id="flow-heading">Route &amp; Tool Trace</h2>
-          <span class="panel-meta" id="trace-step-count">0 calls</span>
-        </div>
-        <button type="button" class="ghost-btn" id="toggle-json-btn" hidden>
-          Show JSON
-        </button>
-      </div>
+  <!-- Top-right floating circular controls -->
+  <div class="float-top-actions">
+    <button class="circle-btn" id="theme-toggle" type="button" title="Cycle sky theme (Auto follows time of day)" aria-label="Cycle sky theme">
+      <span id="theme-icon" aria-hidden="true">🌙</span>
+    </button>
+    <div class="lang-float" id="lang-pills" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="hi" aria-pressed="false">HI</button>
+      <button type="button" data-lang="kn" aria-pressed="false">KN</button>
+    </div>
+    <button class="circle-btn" id="sound" type="button" aria-label="Toggle spoken answers" aria-pressed="false" title="Toggle spoken answers">
+      <svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/></svg>
+    </button>
+    <button class="circle-btn" id="open-settings" type="button" data-panel="settings" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+    </button>
+    <button class="circle-btn" id="profile" type="button" aria-label="Session info" title="Session info">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg>
+    </button>
+  </div>
 
-      <div class="flow-body" id="flow-body" aria-live="polite">
-        <div class="empty-state" id="flow-empty">
-          <div class="pipeline-preview" aria-hidden="true">
-            <span class="pipe-chip">station_lookup</span>
-            <span class="pipe-arrow">→</span>
-            <span class="pipe-chip">station_lookup</span>
-            <span class="pipe-arrow">→</span>
-            <span class="pipe-chip">plan_route</span>
-            <span class="pipe-arrow">→</span>
-            <span class="pipe-chip">get_fare</span>
+  <!-- Left floating glass Route & Assistant Card -->
+  <aside class="float-panel" aria-label="Route planner and assistant">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="map-search" type="search" placeholder="Search station…" list="friday-station-list" autocomplete="off" aria-label="Search metro station">
+      <datalist id="friday-station-list"></datalist>
+    </div>
+
+    <div class="from-to-group">
+      <label class="ft-row">
+        <span class="ft-label">From</span>
+        <select id="from-select" aria-label="Origin station"></select>
+      </label>
+      <div class="ft-divider"></div>
+      <label class="ft-row">
+        <span class="ft-label">To</span>
+        <select id="to-select" aria-label="Destination station"></select>
+      </label>
+    </div>
+
+    <div class="summary-strip" id="summary-strip">
+      <div class="summary-main" id="summary-text">Select stations or ask Friday</div>
+      <button class="go-chip" id="plan-btn" type="button" disabled>Route</button>
+    </div>
+
+    <!-- Nearby alternatives bar (appears for GPS / area queries) -->
+    <div class="nearby-strip" id="nearby-strip" hidden></div>
+
+    <!-- Panel tabs: Steps | Chat -->
+    <div class="panel-tabs" role="tablist" aria-label="Panel views">
+      <button type="button" role="tab" data-tab="steps" aria-selected="true">Steps</button>
+      <button type="button" role="tab" data-tab="chat" aria-selected="false">Chat</button>
+      <button type="button" class="save-chip" id="save-fav" hidden aria-label="Save journey">♡ Save</button>
+    </div>
+
+    <div class="panel-body" id="panel-body">
+      <!-- Steps view -->
+      <div id="view-steps" class="tab-view">
+        <p class="empty-hint">Ask Friday below or pick two stations to watch the live route unfold across Bengaluru.</p>
+      </div>
+      <!-- Chat view -->
+      <div id="view-chat" class="tab-view" hidden>
+        <div class="transcript" id="transcript" role="log" aria-live="polite">
+          <div class="msg msg-friday">
+            <span class="msg-role">FRIDAY</span>
+            <p>Ready. Ask for any route, area near you, or speak in English, Hindi, or Kannada.</p>
           </div>
-          <p class="empty-title">Ready to trace your journey</p>
-          <p class="empty-copy">
-            Ask a Namma Metro route question on the right. Every station lookup,
-            line interchange, and fare chart read will appear here in order.
-          </p>
         </div>
       </div>
+    </div>
+  </aside>
 
-      <div class="trace-meta" id="trace-meta" hidden></div>
-    </section>
+  <!-- Bottom-right floating map controls -->
+  <div class="float-map-controls" aria-label="Map zoom and location">
+    <div class="zoom-stack">
+      <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" id="zoom-fit" aria-label="Fit route or network" title="Fit map">◎</button>
+      <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+    </div>
+    <button type="button" class="near-fab" id="near-me" aria-label="Find nearest metro stations" title="Near me (GPS)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="8"/></svg>
+    </button>
+  </div>
 
-    <section class="panel chat-panel" aria-labelledby="chat-heading">
-      <div class="panel-header">
-        <div class="panel-title-group">
-          <h2 id="chat-heading">Ask Friday</h2>
-          <span class="panel-meta">English</span>
-        </div>
-        <button type="button" class="ghost-btn" id="clear-btn">Clear</button>
+  <!-- Bottom-center floating AI Voice & Route Progress Pill -->
+  <div class="float-dock" id="float-dock" data-mode="voice">
+    <!-- Voice / Prompt mode -->
+    <form class="dock-voice" id="ask-form">
+      <button type="button" class="mic-orb-btn" id="mic" aria-label="Start recording" title="Tap to speak">
+        <canvas id="voice-canvas" width="320" height="84" aria-hidden="true"></canvas>
+        <span class="voice-orb" id="voice-orb" aria-hidden="true"></span>
+      </button>
+      <div class="dock-input-wrap">
+        <span class="dock-state" id="voice-status">AI VOICE</span>
+        <input id="question" maxlength="300" placeholder="Ask Friday a route…" autocomplete="off" required>
       </div>
+      <button type="button" class="prog-toggle dock-back-route" id="voice-to-route" hidden title="Back to route progress">Route</button>
+      <button class="dock-send" id="send" type="submit" aria-label="Send question">
+        <svg viewBox="0 0 24 24"><path d="m3 4 19 8L3 20l4-8z" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </form>
 
-      <div class="chat-messages" id="chat-messages" role="log" aria-live="polite">
-        <div class="message assistant intro-message">
-          <div class="message-head">
-            <span class="message-role">Friday</span>
-          </div>
-          <div class="message-text">Where are you travelling today? Every route, interchange, and fare comes directly from verified Namma Metro tool results.</div>
-        </div>
+    <!-- Live Route Progress mode (visible while train animates) -->
+    <div class="dock-progress" id="dock-progress" hidden>
+      <div class="prog-top">
+        <span id="prog-label">Preparing route…</span>
+        <button type="button" class="prog-toggle" id="dock-to-voice" title="Ask Friday">Ask AI</button>
       </div>
-
-      <div class="sample-section" aria-label="Sample questions">
-        <p class="sample-label">Try a sample</p>
-        <div class="sample-grid">
-          <button
-            type="button"
-            class="sample-btn"
-            data-question="How do I get from S.G. Palya to Delta Electronics Bommasandra?"
-          >
-            S.G. Palya → Delta Electronics Bommasandra
-          </button>
-          <button
-            type="button"
-            class="sample-btn"
-            data-question="How do I get from Whitefield (Kadugodi) to Electronic City?"
-          >
-            Whitefield (Kadugodi) → Electronic City
-          </button>
-          <button
-            type="button"
-            class="sample-btn"
-            data-question="If I travel from Kalena Agrahara to Silk Board, where do I change lines?"
-          >
-            Kalena Agrahara → Silk Board (interchange)
-          </button>
-          <button
-            type="button"
-            class="sample-btn"
-            data-question="How do I get from Indiranagar to Silk Board?"
-          >
-            Indiranagar → Silk Board
-          </button>
+      <div class="prog-track">
+        <div class="prog-fill" id="prog-fill"></div>
+        <span class="prog-dot" id="prog-dot"></span>
+      </div>
+      <div class="prog-foot">
+        <span id="prog-status">Live route</span>
+        <div class="prog-actions">
+          <button type="button" class="prog-replay" id="pause-anim-btn">⏸ Pause</button>
+          <button type="button" class="prog-replay" id="replay-btn">↻ Replay</button>
         </div>
       </div>
+    </div>
+  </div>
 
-      <form class="composer" id="ask-form" novalidate>
-        <label class="sr-only" for="question-input">Ask a Namma Metro route question</label>
-        <input
-          id="question-input"
-          name="question"
-          type="text"
-          maxlength="300"
-          autocomplete="off"
-          placeholder="e.g. How do I reach Bommasandra from SG Palya?"
-          required
-        >
-        <button type="submit" id="send-btn">Send</button>
-      </form>
-    </section>
-  </main>
+  <div class="map-attrib" aria-label="Map attribution">© OpenStreetMap contributors · Route data: Vonter/bmrcl-gtfs (ODbL)</div>
 
-  <footer class="site-footer">
-    Times are approximate. Fares from BMRCL chart dated 14 Feb 2025. Independent project, not affiliated with BMRCL. Map data © OpenStreetMap contributors.
-  </footer>
+  <!-- Utility modal (Settings / Session) -->
+  <dialog id="panel">
+    <div class="dialog-heading">
+      <h2 id="panel-title"></h2>
+      <button id="close-panel" type="button" aria-label="Close">×</button>
+    </div>
+    <div id="panel-content"></div>
+  </dialog>
 
-  <script src="app.js?v=2"></script>
+  <script src="metro-map.js?v=39"></script>
+  <script src="console.js?v=39"></script>
 </body>
 </html>

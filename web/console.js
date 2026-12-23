@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+const API_BASE = location.hostname.endsWith(".pages.dev") ? "https://friday-1-wss1.onrender.com" : "";
 const input = $("question"), transcript = $("transcript"), panel = $("panel");
 const voiceCanvas = $("voice-canvas"), floatDock = $("float-dock");
 const dockVoice = $("ask-form"), dockProgress = $("dock-progress");
@@ -356,7 +357,7 @@ function spokenAnswer(data) {
 async function speak(text, fallbackText = null) {
   stopSpeech();
   try {
-    const res = await fetch("/console-api/speech", {
+    const res = await fetch(API_BASE + "/console-api/speech", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
         text: text.slice(0, 2500),
@@ -379,7 +380,7 @@ async function speak(text, fallbackText = null) {
 async function health() {
   const dot = $("status-dot"), text = $("status-text");
   try {
-    const res = await fetch("/console-api/health");
+    const res = await fetch(API_BASE + "/console-api/health");
     if (!res.ok) throw new Error();
     const data = await res.json();
     dot.className = "status-dot is-online";
@@ -401,7 +402,7 @@ async function ask(question) {
   message("USER", question);
   const routeQuestion = resolveQuestion(question);
   try {
-    const res = await fetch("/console-api/ask", {
+    const res = await fetch(API_BASE + "/console-api/ask", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
         question: routeQuestion, language: voiceLanguage,
@@ -474,7 +475,7 @@ $("mic").addEventListener("click", async () => {
       busy = true; $("mic").disabled = $("send").disabled = true;
       state("PROCESSING");
       try {
-        const res = await fetch("/console-api/transcribe?language=" + voiceLanguage, {
+        const res = await fetch(API_BASE + "/console-api/transcribe?language=" + voiceLanguage, {
           method: "POST", body: new Blob(chunks, { type: recorder.mimeType })
         });
         const data = await res.json();

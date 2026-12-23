@@ -10,6 +10,7 @@ let _mapState = null;
 
 async function initMetroMap(stage, callbacks) {
   const { onJourney, onProgress, onNearby } = callbacks || {};
+  const API_BASE = location.hostname.endsWith(".pages.dev") ? "https://friday-1-wss1.onrender.com" : "";
   const ns = "http://www.w3.org/2000/svg";
   const TILE_SIZE = 256;
   const MIN_ZOOM = 10;
@@ -23,7 +24,7 @@ async function initMetroMap(stage, callbacks) {
 
   let data;
   try {
-    const response = await fetch("/console-api/map?v=2");
+    const response = await fetch(API_BASE + "/console-api/map?v=2");
     if (!response.ok) throw new Error("Map API returned " + response.status);
     data = await response.json();
   } catch {
@@ -666,7 +667,7 @@ async function initMetroMap(stage, callbacks) {
         try {
           const { latitude, longitude } = pos.coords;
           const res = await fetch(
-            `/console-api/nearby?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&limit=3`
+            `${API_BASE}/console-api/nearby?lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&limit=3`
           );
           const payload = await res.json();
           if (!res.ok) throw new Error(payload.detail || "Nearby lookup failed.");
