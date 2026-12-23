@@ -560,57 +560,9 @@ $("open-settings").addEventListener("click", () => openPanel("settings"));
 $("profile").addEventListener("click", () => openPanel("profile"));
 $("close-panel").addEventListener("click", () => panel.close());
 
-/* ── Full-screen Intro Video (with sound) + Starter Chips + Help Popover ── */
-const introOverlay = $("intro-overlay");
-const introVideo = $("intro-video");
-const introSoundBtn = $("intro-sound");
-
-function hideIntro() {
-  if (introVideo) {
-    introVideo.pause();
-    introVideo.muted = true;
-  }
-  introOverlay?.classList.add("is-hidden");
-}
-
-function showIntro(withSound = true) {
-  if (!introOverlay || !introVideo) return;
-  introOverlay.classList.remove("is-hidden");
-  introVideo.currentTime = 0;
-  introVideo.muted = !withSound;
-  if (introSoundBtn) {
-    introSoundBtn.textContent = withSound ? "🔊 Sound on" : "🔊 Play with sound";
-  }
-  introVideo.play().catch(() => {
-    introVideo.muted = true;
-    if (introSoundBtn) introSoundBtn.textContent = "🔊 Play with sound";
-    introVideo.play().catch(() => {});
-  });
-}
-
-if (introVideo) {
-  introVideo.addEventListener("ended", hideIntro);
-  introVideo.addEventListener("error", hideIntro);
-  // Start muted immediately on load so browsers allow smooth autoplay.
-  introVideo.muted = true;
-  introVideo.play().catch(() => {});
-}
-
-introSoundBtn?.addEventListener("click", e => {
-  e.stopPropagation();
-  if (!introVideo) return;
-  introVideo.muted = false;
-  introVideo.currentTime = 0;
-  introSoundBtn.textContent = "🔊 Sound on";
-  introVideo.play().catch(() => {});
-});
-$("intro-start")?.addEventListener("click", e => { e.stopPropagation(); hideIntro(); });
-$("open-intro")?.addEventListener("click", () => showIntro(true));
-
-// One-tap starter chips wired directly to ask() & GPS Near me button.
+/* ── One-tap Starter Chips + Help Popover ───────────────── */
 document.querySelectorAll(".starter-chips .chip").forEach(chip => {
   chip.addEventListener("click", () => {
-    hideIntro();
     if (chip.dataset.action === "near-me") {
       $("near-me")?.click();
       return;
