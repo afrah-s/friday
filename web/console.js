@@ -560,31 +560,64 @@ $("open-settings").addEventListener("click", () => openPanel("settings"));
 $("profile").addEventListener("click", () => openPanel("profile"));
 $("close-panel").addEventListener("click", () => panel.close());
 
-/* ── Welcome / Intro Overlay ────────────────────────────── */
-const INTRO_KEY = "friday-intro-dismissed";
+/* ── Fast 4-Line Intro + Starter Chips + Help Popover ───── */
+const INTRO_KEY = "bm_intro_seen";
 const introOverlay = $("intro-overlay");
-const introSkip = $("intro-skip");
+let introTimer = null;
+
+function hideIntro() {
+  if (introTimer) { clearTimeout(introTimer); introTimer = null; }
+  introOverlay?.classList.add("is-hidden");
+  try { localStorage.setItem(INTRO_KEY, "1"); } catch {}
+}
 function showIntro() {
   if (!introOverlay) return;
-  try { if (introSkip) introSkip.checked = localStorage.getItem(INTRO_KEY) === "1"; } catch {}
+  // Restart SVG draw animations cleanly when replayed via top-right ? button.
+  const svg = introOverlay.querySelector(".intro-svg");
+  if (svg) {
+    const clone = svg.cloneNode(true);
+    svg.replaceWith(clone);
+  }
   introOverlay.classList.remove("is-hidden");
+  if (introTimer) clearTimeout(introTimer);
+  introTimer = setTimeout(hideIntro, 2200);
 }
-function hideIntro() {
-  if (!introOverlay) return;
-  try {
-    if (introSkip?.checked) localStorage.setItem(INTRO_KEY, "1");
-    else localStorage.removeItem(INTRO_KEY);
-  } catch {}
-  introOverlay.classList.add("is-hidden");
-}
-$("intro-start")?.addEventListener("click", hideIntro);
-$("open-intro")?.addEventListener("click", showIntro);
-introOverlay?.addEventListener("click", e => { if (e.target === introOverlay) hideIntro(); });
+
 try {
-  if (localStorage.getItem(INTRO_KEY) === "1" && introOverlay) {
-    introOverlay.classList.add("is-hidden");
+  if (localStorage.getItem(INTRO_KEY) === "1") {
+    introOverlay?.classList.add("is-hidden");
+  } else {
+    introTimer = setTimeout(hideIntro, 1800);
   }
 } catch {}
+
+$("intro-start")?.addEventListener("click", hideIntro);
+introOverlay?.addEventListener("click", hideIntro);
+$("open-intro")?.addEventListener("click", showIntro);
+
+// One-tap starter chips wired directly to ask() & GPS Near me button.
+document.querySelectorAll(".starter-chips .chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    hideIntro();
+    if (chip.dataset.action === "near-me") {
+      $("near-me")?.click();
+      return;
+    }
+    const { from, to } = chip.dataset;
+    if (from && to) ask(`How do I get from ${from} to ${to}?`);
+  });
+});
+
+// Quiet sidebar footer ? popover toggle.
+const helpBtn = $("help-btn");
+const helpPopover = $("help-popover");
+helpBtn?.addEventListener("click", e => {
+  e.stopPropagation();
+  if (helpPopover) helpPopover.hidden = !helpPopover.hidden;
+});
+document.addEventListener("click", () => {
+  if (helpPopover) helpPopover.hidden = true;
+});
 
 /* ── Boot: Init Map + Restore Last Route ────────────────── */
 (async () => {

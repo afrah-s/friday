@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0f14">
   <title>Friday · Bengaluru Metro</title>
-  <link rel="stylesheet" href="console.css?v=40">
+  <link rel="stylesheet" href="console.css?v=41">
 </head>
 <body>
   <!-- Full-bleed live Metro Map fills 100% of the viewport -->
@@ -59,6 +59,12 @@
       <datalist id="friday-station-list"></datalist>
     </div>
 
+    <div class="starter-chips" aria-label="Quick routes">
+      <button type="button" class="chip" data-from="SG Palya" data-to="Whitefield">SG Palya → Whitefield</button>
+      <button type="button" class="chip" data-from="Koramangala" data-to="Electronic City">Koramangala → E-City</button>
+      <button type="button" class="chip chip-gps" data-action="near-me">◎ Near me</button>
+    </div>
+
     <div class="from-to-group">
       <label class="ft-row">
         <span class="ft-label">From</span>
@@ -99,6 +105,17 @@
             <p>Ready. Ask for any route, area near you, or speak in English, Hindi, or Kannada.</p>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <span>BMRCL chart, 14 Feb 2025 · Independent project</span>
+      <button type="button" class="help-btn" id="help-btn" title="Tips" aria-label="Tips">?</button>
+      <div class="help-popover" id="help-popover" hidden>
+        <p><strong>◎ Near me</strong> — Nearest station via GPS</p>
+        <p><strong>Sky icon</strong> — Dawn / Day / Sunset / Night</p>
+        <p><strong>Pause / Replay</strong> — Control live metro</p>
+        <p><strong>? (top)</strong> — Replay intro animation</p>
       </div>
     </div>
   </aside>
@@ -153,58 +170,21 @@
     </div>
   </div>
 
-  <!-- Welcome / Intro Overlay -->
-  <div class="intro-overlay" id="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="intro-title">
-    <div class="intro-card">
-      <div class="intro-brand">
-        <div class="brand-mark intro-mark" aria-hidden="true">
-          <span class="dot-purple"></span>
-          <span class="dot-green"></span>
-          <span class="dot-yellow"></span>
-          <span class="dot-pink"></span>
-        </div>
-        <div>
-          <h1 id="intro-title">Meet Friday</h1>
-          <p class="intro-sub">Bengaluru Namma Metro Assistant</p>
-        </div>
-      </div>
-
-      <p class="intro-lead">
-        Ask how to travel anywhere on Namma Metro. Friday finds the fewest-interchange route,
-        exact station count, and official fare — and animates your journey live across Bengaluru.
-      </p>
-
-      <div class="intro-grid">
-        <div class="intro-step">
-          <span class="intro-num">01</span>
-          <h3>Type or tap stations</h3>
-          <p>Try <em>"SG Palya to Whitefield"</em> or click any two stations directly on the map.</p>
-        </div>
-        <div class="intro-step">
-          <span class="intro-num">02</span>
-          <h3>Start from your area</h3>
-          <p>Type <em>"I am in Koramangala, go to Electronic City"</em> or tap the GPS <strong>Near me</strong> button.</p>
-        </div>
-        <div class="intro-step">
-          <span class="intro-num">03</span>
-          <h3>Follow the live route</h3>
-          <p>Watch the metro ride every curved track, pause/replay anytime, and switch themes with the sky icon.</p>
-        </div>
-      </div>
-
-      <div class="intro-chips">
-        <span>Purple</span><span>Green</span><span>Yellow</span><span>Pink</span>
-        <span class="intro-chip-muted">Fares: BMRCL chart, 14 Feb 2025</span>
-      </div>
-
-      <div class="intro-actions">
-        <label class="intro-check">
-          <input type="checkbox" id="intro-skip">
-          <span>Don't show again</span>
-        </label>
-        <button type="button" class="intro-cta" id="intro-start">Start exploring →</button>
-      </div>
-      <p class="intro-foot">Independent project · Not affiliated with BMRCL · Times are approximate · Map data © OpenStreetMap contributors</p>
+  <!-- Fast 4-line fanning SVG intro overlay (auto-dissolves in ~1.8s or on click) -->
+  <div id="intro-overlay" class="intro-overlay" aria-hidden="true">
+    <svg class="intro-svg" viewBox="0 0 600 320" fill="none">
+      <path class="line-path purple" d="M300 160 C220 160, 140 120, 40 90" />
+      <path class="line-path green"  d="M300 160 C250 100, 190 60, 120 20" />
+      <path class="line-path yellow" d="M300 160 C380 180, 460 220, 560 260" />
+      <path class="line-path pink"   d="M300 160 C340 110, 410 70, 520 50" />
+      <circle class="line-dot purple" cx="300" cy="160" r="6" />
+      <circle class="line-dot green"  cx="300" cy="160" r="6" />
+      <circle class="line-dot yellow" cx="300" cy="160" r="6" />
+      <circle class="line-dot pink"   cx="300" cy="160" r="6" />
+    </svg>
+    <div class="intro-badge">
+      <span class="intro-title">Bengaluru Metro</span>
+      <button type="button" id="intro-start" class="intro-cta">Start exploring →</button>
     </div>
   </div>
 
@@ -219,7 +199,7 @@
     <div id="panel-content"></div>
   </dialog>
 
-  <script src="metro-map.js?v=40"></script>
-  <script src="console.js?v=40"></script>
+  <script src="metro-map.js?v=41"></script>
+  <script src="console.js?v=41"></script>
 </body>
 </html>
