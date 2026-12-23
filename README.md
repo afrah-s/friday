@@ -1,85 +1,154 @@
-# Friday
+# Friday — Bengaluru Namma Metro Assistant
 
-Friday is a Bengaluru metro assistant. Ask how to travel between two places on Namma Metro, and get the route, interchanges, stations travelled, and fare.
+An AI-powered, offline-capable transit assistant for **Bengaluru Namma Metro** that returns verified routes, fewest-interchange transfers, station counts, and official fares — animated live across real Bengaluru streets.
 
-Status: Phase 2 — offline local SLM, offline English voice, FastAPI server, and static web UI.
+**[Live Demo → friday-7f0.pages.dev](https://99f48fbe.friday-7f0.pages.dev/)**
 
-## Offline Local Mode (Recommended — ₹0, no API key)
-Friday uses **Ollama** with `qwen3:1.7b` for single-call structured extraction, then runs verified Python tools (`station_lookup`, `plan_route`, `get_fare`) with a strict fuzzy fallback for spelling/speech typos.
+![Platform](https://img.shields.io/badge/platform-Web%20%7C%20Windows%20Local-0f172a?style=flat-square)
+![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-3776ab?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/backend-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Data](https://img.shields.io/badge/fares-BMRCL%2014%20Feb%202025-f59e0b?style=flat-square)
+![Cost](https://img.shields.io/badge/inference-%E2%82%B90%20Local%20%2F%20Fast%20Path-22c55e?style=flat-square)
 
-1. Install [Ollama](https://ollama.com/download) and pull the model once:
-   ```powershell
-   ollama pull qwen3:1.7b
-   ```
-2. Run in the terminal:
-   ```powershell
-   python run_terminal.py --local "How do I reach Bommasandra from SG Palya?"
-   ```
+---
 
-## Offline Voice Assistant
-Uses **Faster Whisper** (`small` multilingual on CPU `int8` by default, so RTX 2050 VRAM stays free for Ollama) and **pyttsx3** offline Windows voices.
+## Highlights
 
-1. Create the isolated Python 3.12 voice environment:
-   ```powershell
-   uv venv .venv-voice --python 3.12
-   .\.venv-voice\Scripts\Activate.ps1
-   uv pip install faster-whisper sounddevice numpy pyttsx3 pydantic python-dotenv
-   ```
-2. Start Friday Voice (press `Enter` to talk, type text directly, or `q` to quit):
-   ```powershell
-   $env:PYTHONIOENCODING='utf-8'
-   python run_voice.py
-   ```
+- **Real Bengaluru Map & Curved Tracks** — Pure-JS Web Mercator map over OpenStreetMap tiles with exact GTFS `shapes.txt` rail curves (87/87 segments, 1,170 track points — no diagonal shortcuts).
+- **Live Metro Animation** — Realistic single-frame top-down Namma Metro train with line-color livery (`Purple`, `Green`, `Yellow`, `Pink`), smooth forward motion, interchange fade handoffs, freeze-frame **Pause / Play**, and **Replay**.
+- **Station-by-Station Live Tracker** — Left frosted-glass panel highlights every passed stop, pulses the current station, flags interchanges, and auto-scrolls in sync with the train.
+- **Adaptive Day / Night Sky** — Automatically shifts between **Dawn**, **Day**, **Sunset**, and **Night** palettes based on local time (with manual toggle).
+- **Nearby Area & GPS Support** — Ask *"I am in Koramangala, go to Electronic City"* or *"I'm near Jayanagar 4th block, go to SG Palya"*, or tap **◎ Near me** to rank the closest metro stations by Haversine distance.
+- **Zero-LLM Fast Path** — Standard English route queries resolve in `~5 ms` without needing an LLM or GPU; messy phrasing, Hindi, and Kannada fall through seamlessly to local **Ollama (`qwen3:1.7b`)**.
+- **Offline Multilingual Voice (Local)** — **Faster Whisper** (`small`) speech recognition for English, Hindi, and Kannada, plus a warm persistent Windows WinRT **Indian English (`Microsoft Heera`)** TTS worker (`~0.16s` warm, `<1ms` cached).
+- **Verified Facts Only** — Every station ID, route, and fare comes strictly from deterministic Python tools backed by GTFS and the official BMRCL fare CSV — never invented by a model.
 
-Useful flags: `--model base.en|small`, `--device cpu|cuda`, `--list-voices`, `--voice-index <n>`, `--rate <wpm>`, `--no-trace`, `--no-tts`.
+---
 
-## Cloud Live Mode (Optional)
-1. Copy `.env.example` to `.env`.
-2. Set `FRIDAY_PROVIDER` (`openai` or `gemini`), `FRIDAY_MODEL` (exact model name), and `OPENAI_API_KEY` or `GEMINI_API_KEY`.
-3. Run:
-   ```powershell
-   python run_terminal.py "SG Palya to Delta Bommasandra"
-   ```
+## Live Demo
 
-Note: API usage depends on your provider plan and rate limits.
+| Component | URL | Notes |
+|---|---|---|
+| **Frontend (Cloudflare Pages)** | [https://99f48fbe.friday-7f0.pages.dev/](https://99f48fbe.friday-7f0.pages.dev/) | Clean SPA, zero build step, HTTPS (GPS enabled) |
+| **Backend API (Render)** | `https://friday-1-wss1.onrender.com` | FastAPI + GTFS + zero-LLM fast path (free tier may take ~20–30s on cold start) |
 
-## Server & Web UI
-Start the API server:
-```powershell
-$env:FRIDAY_MODE="local"   # recorded (default), local, or live
-$env:FRIDAY_ALLOWED_ORIGINS="http://127.0.0.1:5500"
-uvicorn server.app:app --host 127.0.0.1 --port 8000 --reload
+Try these directly on the live link:
+- `SG Palya to Whitefield`
+- `I am in Koramangala, go to Electronic City`
+- `How do I reach Bommasandra from SG Palya?`
+- Click **◎ Near me** for GPS-based nearest stations
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[User · Web / Voice / Terminal] --> FP[Zero-LLM Fast Parser]
+    FP -->|Standard EN route| T
+    FP -->|Natural / HI / KN| LLM[Local Ollama · qwen3:1.7b]
+    LLM --> T[Deterministic Python Tools]
+    subgraph T[Core Modules]
+        S[core/stations.py<br/>GTFS Parent Lookup]
+        N[core/nearby.py<br/>Areas CSV + Haversine]
+        R[core/routes.py<br/>Fewest Changes, Then Stops]
+        F[core/fares.py<br/>BMRCL CSV Lookup]
+    end
+    T --> A[Verified Answer + Trace Log]
+    A --> UI[Live OSM Map + Station Tracker]
 ```
 
-Serve the static `web/` frontend in a second terminal and open `http://127.0.0.1:5500`:
-```powershell
-python -m http.server 5500 --bind 127.0.0.1 --directory web
+---
+
+## Project Structure
+
+```text
+friday/
+├── core/
+│   ├── gtfs_loader.py       # Loads GTFS stops, routes, trips, stop_times
+│   ├── stations.py          # Normalised parent-station lookup + abbreviations
+│   ├── nearby.py            # Haversine nearest-station & offline area lookup
+│   ├── routes.py            # Priority-queue router (min interchanges, then stops)
+│   └── fares.py             # Official BMRCL fare CSV + time-band discounts
+├── agent/
+│   ├── tools.py             # Pydantic tool schemas & execution wrappers
+│   ├── loop.py              # Cloud provider agent loop + system rules
+│   ├── local_slm.py         # Local Ollama qwen3:1.7b extractor + fuzzy fallback
+│   └── trace.py             # Per-run JSON tool-call trace logger
+├── server/
+│   ├── console.py           # FastAPI host, fast parser, nearby, voice & CORS
+│   ├── metro_map.py         # GTFS shapes.txt curved edge geometry builder
+│   └── app.py               # Trace-explorer API (recorded / local / live modes)
+├── voice/
+│   ├── stt.py               # Offline Faster Whisper transcription
+│   └── tts.py               # Speech text formatting & offline TTS helpers
+├── web/
+│   ├── index.html           # Flagship floating map UI (Cloudflare Pages entry)
+│   ├── console.html         # Local console alias
+│   ├── console.css          # Adaptive sky theme, glass UI, 3D intro card
+│   ├── console.js           # Voice wave, live tracker, chips, memory, API client
+│   └── metro-map.js         # Web Mercator OSM tiles + curved track train engine
+├── data/
+│   ├── fares/bmrcl_2025-02-14.csv
+│   └── areas/bengaluru_areas.csv
+├── scripts/
+│   └── download_gtfs.py     # Downloads Vonter/bmrcl-gtfs into data/gtfs/
+├── tests/                   # 195+ pytest unit & integration tests
+├── render.yaml              # Render Blueprint config
+└── spec/SPEC.md             # Non-negotiable build rules & open items
 ```
 
-Modes (controlled by `FRIDAY_MODE`, defaults to `recorded` if unset):
-- **`recorded`:** serves matching saved traces from `demo/recorded/` (returns HTTP `404` if no trace matches). Never calls a model. Recorded traces are copied from approved live runs only.
-- **`local`:** calls `run_local_agent()` via local Ollama (`FRIDAY_LOCAL_MODEL`, default `qwen3:1.7b`). No API key required.
-- **`live`:** calls `run_agent()` using the cloud provider/model configuration from `agent/loop.py`.
+---
 
-Environment variables:
-- `FRIDAY_MODE`: `recorded` (default), `local`, or `live`.
-- `FRIDAY_LOCAL_MODEL`: Ollama model name for `local` mode (default `qwen3:1.7b`).
-- `FRIDAY_ALLOWED_ORIGINS`: comma-separated list of allowed CORS origins (if unset, no cross-origin requests are allowed).
-- `FRIDAY_PROVIDER`: `openai` or `gemini` (required in `live` mode).
-- `FRIDAY_MODEL`: exact model name for the configured provider (required in `live` mode).
-- `OPENAI_API_KEY` / `GEMINI_API_KEY`: API key for the selected provider (required in `live` mode; keep in uncommitted `.env`).
+## Run Locally
 
-`POST /ask` accepts `{"question": "..."}` (1–300 chars) and is rate-limited in memory to 5 requests per minute per client IP (`HTTP 429` when exceeded). `GET /health` returns `{"status": "ok"}`.
+### 1. Setup
+```powershell
+git clone https://github.com/afrah-s/friday.git
+cd friday
+pip install -r requirements.txt
+python scripts/download_gtfs.py
+```
 
-## Tests
+### 2. Start the Interactive Web App
+```powershell
+python -m uvicorn server.console:app --host 127.0.0.1 --port 8765
+```
+Open `http://127.0.0.1:8765` (standard English routes work immediately with zero API keys or GPU).
+
+### 3. Optional: Local AI (Ollama) for Hindi, Kannada & Free-Form Speech
+```powershell
+ollama pull qwen3:1.7b
+```
+- **Terminal:** `python run_terminal.py --local "How do I reach Bommasandra from SG Palya?"`
+- **Voice (separate env):** create `.venv-voice` with `faster-whisper sounddevice numpy pyttsx3 pydantic python-dotenv`, then run `python run_voice.py`.
+- **Male Indian voice (Windows):** set `$env:FRIDAY_TTS_VOICE = "Ravi"` before starting uvicorn (defaults to `Heera`, `en-IN`).
+
+### 4. Tests
 ```powershell
 python -m pytest -v
 ```
 
-## Data credits
-- Route data: [Vonter/bmrcl-gtfs](https://github.com/Vonter/bmrcl-gtfs), unofficial, ODbL-1.0. Derived from BMRCL timetables and OpenStreetMap.
-- Spatial data: © OpenStreetMap contributors.
-- Fares: BMRCL fare chart, 14.02.2025.
+---
+
+## Rules & Known Open Items
+
+Full rules are tracked in [spec/SPEC.md](spec/SPEC.md):
+- Fares come **only** from `data/fares/bmrcl_2025-02-14.csv` via `get_fare`.
+- Unknown or ambiguous stations return explicit clarifying prompts — never guessed routes.
+- **Open discrepancy:** Sir M. Visvesvaraya → Swami Vivekananda Road (7 stops) is `₹40` on the 14 Feb 2025 chart (recorded as an open item; Google Maps displayed `₹70`).
+- **Interchange counting:** assumed single journey; multi-line golden fares are marked provisional pending official confirmation.
+- **Chart currency:** verify against newer BMRCL notices before relying on fares.
+- **Live train times:** out of scope; scheduled/estimated times are approximate.
+
+---
+
+## Data Credits
+
+- **Route data:** [Vonter/bmrcl-gtfs](https://github.com/Vonter/bmrcl-gtfs), unofficial, licensed **ODbL-1.0**. Derived from BMRCL timetables and OpenStreetMap.
+- **Spatial data:** © OpenStreetMap contributors.
+- **Fares:** BMRCL fare chart, **14.02.2025**.
 
 ## Disclaimer
-Independent project. Not affiliated with or endorsed by BMRCL. Times are approximate. Check official sources before you travel.
+
+Independent project. **Not affiliated with or endorsed by BMRCL.** Times are approximate. Check official sources before you travel.
