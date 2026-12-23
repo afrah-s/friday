@@ -560,6 +560,32 @@ $("open-settings").addEventListener("click", () => openPanel("settings"));
 $("profile").addEventListener("click", () => openPanel("profile"));
 $("close-panel").addEventListener("click", () => panel.close());
 
+/* ── Welcome / Intro Overlay ────────────────────────────── */
+const INTRO_KEY = "friday-intro-dismissed";
+const introOverlay = $("intro-overlay");
+const introSkip = $("intro-skip");
+function showIntro() {
+  if (!introOverlay) return;
+  try { if (introSkip) introSkip.checked = localStorage.getItem(INTRO_KEY) === "1"; } catch {}
+  introOverlay.classList.remove("is-hidden");
+}
+function hideIntro() {
+  if (!introOverlay) return;
+  try {
+    if (introSkip?.checked) localStorage.setItem(INTRO_KEY, "1");
+    else localStorage.removeItem(INTRO_KEY);
+  } catch {}
+  introOverlay.classList.add("is-hidden");
+}
+$("intro-start")?.addEventListener("click", hideIntro);
+$("open-intro")?.addEventListener("click", showIntro);
+introOverlay?.addEventListener("click", e => { if (e.target === introOverlay) hideIntro(); });
+try {
+  if (localStorage.getItem(INTRO_KEY) === "1" && introOverlay) {
+    introOverlay.classList.add("is-hidden");
+  }
+} catch {}
+
 /* ── Boot: Init Map + Restore Last Route ────────────────── */
 (async () => {
   try {
