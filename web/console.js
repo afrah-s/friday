@@ -563,11 +563,32 @@ $("close-panel").addEventListener("click", () => panel.close());
 /* ── Animated Welcome Card Intro ────────────────────────── */
 const INTRO_KEY = "friday-intro-dismissed";
 const introOverlay = $("intro-overlay");
+const introCard = introOverlay?.querySelector(".intro-card");
 const introSkip = $("intro-skip");
+
+// Subtle physical 3D glass tilt following pointer on desktop.
+if (introCard) {
+  introOverlay.addEventListener("pointermove", e => {
+    if (reduced.matches || e.pointerType === "touch") return;
+    const r = introCard.getBoundingClientRect();
+    const px = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+    const py = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    introCard.style.setProperty("--rx", `${(-py * 3.8).toFixed(2)}deg`);
+    introCard.style.setProperty("--ry", `${(px * 4.5).toFixed(2)}deg`);
+  });
+  introOverlay.addEventListener("pointerleave", () => {
+    introCard.style.setProperty("--rx", "0deg");
+    introCard.style.setProperty("--ry", "0deg");
+  });
+}
 
 function showIntro() {
   if (!introOverlay) return;
   try { if (introSkip) introSkip.checked = localStorage.getItem(INTRO_KEY) === "1"; } catch {}
+  if (introCard) {
+    introCard.style.setProperty("--rx", "0deg");
+    introCard.style.setProperty("--ry", "0deg");
+  }
   introOverlay.classList.remove("is-hidden");
 }
 function hideIntro() {

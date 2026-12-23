@@ -892,15 +892,18 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); 
   align-items: center;
   justify-content: center;
   padding: 20px;
+  perspective: 1200px;
   background: rgba(8, 12, 22, 0.56);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  transition: opacity .35s ease, visibility .35s ease;
+  transition: opacity .45s cubic-bezier(.22, 1, .36, 1), visibility .45s ease, backdrop-filter .45s ease;
 }
 .intro-overlay.is-hidden {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
 }
 .intro-card {
   position: relative;
@@ -912,12 +915,34 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); 
   border-radius: 26px;
   background: var(--glass-strong);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.52);
-  animation: intro-card-in .52s cubic-bezier(.22, 1, .36, 1) both;
+  box-shadow: 0 36px 90px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .18s ease-out, opacity .38s cubic-bezier(.4, 0, .2, 1), filter .38s ease;
+  animation: intro-card-in .72s cubic-bezier(.16, 1, .3, 1) both;
+}
+.intro-overlay.is-hidden .intro-card {
+  animation: none;
+  opacity: 0;
+  filter: blur(8px);
+  transform: perspective(1100px) rotateX(-8deg) translateY(-28px) scale(.90);
 }
 @keyframes intro-card-in {
-  from { opacity: 0; transform: translateY(22px) scale(.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: perspective(1100px) rotateX(12deg) translateY(42px) scale(.90);
+  }
+  65% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: perspective(1100px) rotateX(-1.5deg) translateY(-4px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: perspective(1100px) rotateX(0deg) translateY(0) scale(1);
+  }
 }
 
 /* Live mini metro rail gliding across the top of the card */
@@ -985,10 +1010,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); 
   animation: step-pop .5s cubic-bezier(.22, 1, .36, 1) var(--d, 0ms) both;
   transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
+.intro-step:nth-child(1):hover { border-color: color-mix(in srgb, var(--purple) 65%, transparent); box-shadow: 0 12px 28px color-mix(in srgb, var(--purple) 22%, transparent); }
+.intro-step:nth-child(2):hover { border-color: color-mix(in srgb, var(--green) 65%, transparent); box-shadow: 0 12px 28px color-mix(in srgb, var(--green) 20%, transparent); }
+.intro-step:nth-child(3):hover { border-color: color-mix(in srgb, var(--pink) 65%, transparent); box-shadow: 0 12px 28px color-mix(in srgb, var(--pink) 22%, transparent); }
 .intro-step:hover {
-  transform: translateY(-3px);
-  border-color: var(--border-strong);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  transform: translateY(-4px) scale(1.015);
 }
 @keyframes step-pop {
   from { opacity: 0; transform: translateY(14px) scale(.96); }
