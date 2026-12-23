@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0f14">
   <title>Friday · Bengaluru Metro</title>
-  <link rel="stylesheet" href="console.css?v=44">
+  <link rel="stylesheet" href="console.css?v=45">
 </head>
 <body>
   <!-- Full-bleed live Metro Map fills 100% of the viewport -->
@@ -42,6 +42,9 @@
     </button>
     <button class="circle-btn" id="open-settings" type="button" data-panel="settings" aria-label="Settings" title="Settings">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+    </button>
+    <button class="circle-btn" id="open-intro" type="button" aria-label="How to use Friday" title="How to use Friday">
+      <span style="font:700 14px var(--font-mono)">?</span>
     </button>
     <button class="circle-btn" id="profile" type="button" aria-label="Session info" title="Session info">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg>
@@ -166,6 +169,67 @@
     </div>
   </div>
 
+  <!-- Animated Welcome Card Intro Overlay -->
+  <div class="intro-overlay" id="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+    <div class="intro-card">
+      <!-- Live mini metro track strip gliding along the top -->
+      <div class="intro-rail" aria-hidden="true">
+        <span class="intro-rail-bar"></span>
+        <span class="intro-rail-train"></span>
+      </div>
+
+      <div class="intro-brand">
+        <div class="brand-mark intro-mark" aria-hidden="true">
+          <span class="dot-purple"></span>
+          <span class="dot-green"></span>
+          <span class="dot-yellow"></span>
+          <span class="dot-pink"></span>
+        </div>
+        <div>
+          <h1 id="intro-title">Meet Friday</h1>
+          <p class="intro-sub">Bengaluru Namma Metro Assistant</p>
+        </div>
+      </div>
+
+      <p class="intro-lead">
+        Ask how to travel anywhere on Namma Metro. Friday finds the fewest-interchange route,
+        exact station count, and official fare — and animates your journey live across Bengaluru.
+      </p>
+
+      <div class="intro-grid">
+        <div class="intro-step" style="--d:80ms">
+          <span class="intro-num">01</span>
+          <h3>Type or tap stations</h3>
+          <p>Try <em>"SG Palya to Whitefield"</em> or click any two stations directly on the map.</p>
+        </div>
+        <div class="intro-step" style="--d:160ms">
+          <span class="intro-num">02</span>
+          <h3>Start from your area</h3>
+          <p>Type <em>"I am in Koramangala, go to Electronic City"</em> or tap GPS <strong>Near me</strong>.</p>
+        </div>
+        <div class="intro-step" style="--d:240ms">
+          <span class="intro-num">03</span>
+          <h3>Follow the live route</h3>
+          <p>Watch the metro ride every curved track, pause/replay anytime, and switch Dawn/Day/Night skies.</p>
+        </div>
+      </div>
+
+      <div class="intro-chips">
+        <span>Purple</span><span>Green</span><span>Yellow</span><span>Pink</span>
+        <span class="intro-chip-muted">Fares: BMRCL chart, 14 Feb 2025</span>
+      </div>
+
+      <div class="intro-actions">
+        <label class="intro-check">
+          <input type="checkbox" id="intro-skip">
+          <span>Don't show again</span>
+        </label>
+        <button type="button" class="intro-cta" id="intro-start">Start exploring →</button>
+      </div>
+      <p class="intro-foot">Independent project · Not affiliated with BMRCL · Times are approximate · Map data © OpenStreetMap contributors</p>
+    </div>
+  </div>
+
   <div class="map-attrib" aria-label="Map attribution">© OpenStreetMap contributors · Route data: Vonter/bmrcl-gtfs (ODbL)</div>
 
   <!-- Utility modal (Settings / Session) -->
@@ -177,7 +241,7 @@
     <div id="panel-content"></div>
   </dialog>
 
-  <script src="metro-map.js?v=44"></script>
-  <script src="console.js?v=44"></script>
+  <script src="metro-map.js?v=45"></script>
+  <script src="console.js?v=45"></script>
 </body>
 </html>
