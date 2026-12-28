@@ -249,7 +249,10 @@ _FAST_PATTERNS: tuple[tuple[re.Pattern[str], bool], ...] = (
     (re.compile(r"\b(?:reach|get to|go to|travel to)\s+(.+?)\s+\bfrom\s+(.+?)(?:[?.!,]*$)", re.I), True),
     (re.compile(r"\bfrom\s+(.+?)\s+\bto\s+(.+?)(?:[?.!,]*$|\s+(?:by metro|please|where|how))", re.I), False),
     (re.compile(r"\bi(?:'m| am)\s+(?:in|at|near)\s+([^,?.!]+?)\s*[,;]\s*(?:take me|i want to go|want to go|need to go|go|going|head|heading)?\s*(?:to\s+)?(.+?)(?:[?.!,]*$)", re.I), False),
-    (re.compile(r"^([^,?.!]{2,45}?)\s+\bto\s+([^,?.!]{2,45}?)(?:[?.!,]*$)", re.I), False),
+    # Hinglish ("SG Palya se Whitefield kaise jayein") & Kanglish ("SG Palya inda Whitefield ge hege hogodu")
+    (re.compile(r"^([^,?.!]{2,45}?)\s+\bse\s+([^,?.!]{2,45}?)(?:\s+(?:kaise|jaana|jana|tak|metro|pahunche|jayein|jaye|route|fare|hai).*)?[?.!,]*$", re.I), False),
+    (re.compile(r"^([^,?.!]{2,45}?)\s+\binda\s+([^,?.!]{2,45}?)(?:\s+(?:ge|ke|hege|hogodu|hogbeku|metro|route|fare).*)?[?.!,]*$", re.I), False),
+    (re.compile(r"^([^,?.!]{2,45}?)\s*(?:\bto\b|→|->)\s*([^,?.!]{2,45}?)(?:[?.!,]*$)", re.I), False),
 )
 
 
@@ -298,12 +301,11 @@ def ask(payload: Question):
             fields[payload.pending.missing] = current
             extracted = ExtractedQuery(intent="route", **fields)
             return extracted, "conversation-context"
-        if payload.language == "en":
-            fast = _fast_parse_route(current)
-            if fast is not None:
-                extracted, model = fast, "fast-parser"
-            else:
-                extracted, model = extract_with_ollama(current)
+        fast = _fast_parse_route(current)
+        if fast is not None:
+            extracted, model = fast, "fast-parser"
+        elif payload.language == "en":
+            extracted, model = extract_with_ollama(current)
         else:
             extracted, model = extract_with_ollama(current, language=payload.language)
         if extracted and (extracted.origin or extracted.destination):
